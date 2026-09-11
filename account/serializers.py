@@ -42,6 +42,7 @@ class FreelanceProfileSerializer(serializers.ModelSerializer):
         write_only=True,
         source="skills"
     )
+    
     class Meta:
         model = FreelanceProfile
         fields = [

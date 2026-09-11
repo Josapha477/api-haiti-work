@@ -72,7 +72,7 @@ class FreelanceProfileView(APIView):
     def get(self, request):
         qs = get_object_or_404(FreelanceProfile, user=request.user)
         return Response(
-            FreelanceProfileSerializer(qs).data,
+            FreelanceProfileSerializer(qs, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
     
