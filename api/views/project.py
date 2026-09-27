@@ -58,7 +58,15 @@ class MyProjectProposalsView(APIView):
     def get(self, request, project_id, proposals_id=None):
         
         if proposals_id is not None:
-            proposals = get_object_or_404(Proposals, client=request.user, project=project_id, pk=proposals_id)
+            proposals = get_object_or_404(
+                Proposals.objects.select_related('project',).only(
+                    "project__id",
+                    "project__title"
+                    ),
+                client=request.user, 
+                project=project_id, 
+                pk=proposals_id
+            )
         else:
             proposals = Proposals.objects.filter(client=request.user, project=project_id)
         return response.Response(

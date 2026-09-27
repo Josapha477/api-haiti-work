@@ -9,16 +9,16 @@ class Review(models.Model):
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="author_for_review"
+        related_name="review_author"
     )
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="recipient_for_review"
+        related_name="review_recipient"
     )
     contract = models.ForeignKey(
         Contract, on_delete=models.CASCADE,
-        related_name="contract_for_review"
+        related_name="review_contract"
     )
     note = models.PositiveIntegerField(
        validators=[MinValueValidator(1), MaxValueValidator(5)],

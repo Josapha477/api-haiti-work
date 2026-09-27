@@ -10,12 +10,7 @@ class ReviewView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ReviewSerializer
 
-    def post(self, request, contract_id=None):
-        if contract_id == None:
-            return response.Response({
-            "detail": "contract_id is required",
-            "status": status.HTTP_400_BAD_REQUEST
-        })
+    def post(self, request, contract_id):
 
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
         contract_search = get_object_or_404(Contract, pk=contract_id)

@@ -19,16 +19,30 @@ class Payment(models.Model):
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
-        related_name="client_for_payment"
-    )
+        related_name="payment_client"
+        )
     contract = models.ForeignKey(
         Contract,
         on_delete=models.PROTECT,
-        related_name="paymemt_for_contract"
-    )
+        related_name="payment_contract"
+        )
     amount = models.DecimalField(
         max_digits=10, 
         decimal_places=2
+        )
+    order_id = models.CharField(
+            max_length=100,
+            unique=True
+        )
+    transaction_id = models.CharField(
+            max_length=200,
+            unique=True,
+            null=True,
+            blank=True
+        )
+    paid_at = models.DateTimeField(
+            null=True,
+            blank=True
         )
     currency = models.CharField(
         max_length=10, 

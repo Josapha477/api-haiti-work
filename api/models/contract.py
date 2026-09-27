@@ -13,7 +13,7 @@ class Contract(models.Model):
 
     project = models.OneToOneField(
         Project, 
-        related_name="contract_project", 
+        related_name="contract", 
         on_delete=models.CASCADE
         )
     client = models.ForeignKey(

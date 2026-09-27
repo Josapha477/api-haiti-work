@@ -7,16 +7,14 @@ from api.models.skills import Skill
 from api.serializers.category import CategorySerializer
 from api.serializers.skills import SkillSerializer
 from account.models import ClientProfile, CustomUser
-from account.serializers import ClientProfileSerializer
-
-
+from account.models import ClientProfile
 
 class MarketplaceProjectSerializer(serializers.ModelSerializer):
     skills = SkillSerializer(many=True)
     class Meta:
         model = Project
         fields = [
-            "id", "client", "title", "description", 
+            "id", "client", "title", "description", "status",
             "skills", "budget_min", "budget_max", "deadline",
              "created_at", "updated_at"
             ]
@@ -28,10 +26,8 @@ class MarketplaceProjectSerializer(serializers.ModelSerializer):
         
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        data['proposals_count'] = instance.project_for_proposal.all().count()
+        data['proposals_count'] = instance.proposals_project.all().count()
         return data
-
-
 
 
 class MarketplaceProjectsSerializerDetail(serializers.ModelSerializer):
@@ -41,20 +37,14 @@ class MarketplaceProjectsSerializerDetail(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = [
-            "id", "client", "title", "description", "category",
+            "id", "client", "title", "description", "category", "status",
             "budget_min", "budget_max", "hourly_rate", "skills",
             "deadline", "file", "created_at", "updated_at", "type",
         ]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        profile = ClientProfile.objects.get(user=instance.client.id)
-
-        data['profile'] = {
-            "first_name": profile.first_name
-        }
-
-        data['proposals_count'] = instance.project_for_proposal.all().count()
+        data['proposals_count'] = instance.proposals_project.all().count()
         data["already_applied"] = self.get_proposals_freelance(instance, self.context.get("request"))
         return data
     

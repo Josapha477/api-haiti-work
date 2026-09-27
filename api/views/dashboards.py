@@ -1,18 +1,29 @@
-from rest_framework import views, permissions, response
-from api.models.project import Project
+from rest_framework import views, permissions, response, status
 from api.models.proposals import Proposals
-from api.models.proposals_negociation import ProposalsNegociation
-from api.models.contract import Contract
-
+from django.db import connection, reset_queries
+from api.serializers.dashboard import DashboardClientStartSerializer, DashboardFreelanceStatsSerializer
+from api.tasks import hello_world
 
 
 class DashboardFreelanceView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    def get(self, request, format=None):
-        return response.Response({
+    def get(self, request):
+        reset_queries()
 
-        })
+        proposals = Proposals.objects.filter(
+            freelance=request.user
+            ).prefetch_related(
+                "negotiation"
+            ).only("negotiation__id", "negotiation__project__id", "negotiation__proposals_id", "negotiation__message")
+        serializer = DashboardFreelanceStatsSerializer(proposals, many=True)
+        data = serializer.data
+        name = "Midley"
+        hello_world.delay(name) # type: ignore
+        return response.Response(
+            data,
+            status=status.HTTP_200_OK
+        )
 
 
 class DashboardClientView(views.APIView):
@@ -20,30 +31,11 @@ class DashboardClientView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        draft = Project.Status.DRAFT
-        open = Project.Status.OPEN
-        in_progress = Project.Status.IN_PROGRESS
-
-        projects = Project.objects.filter(client=request.user, status__in=[draft ,open , in_progress])
+        reset_queries()
+        proposals = Proposals.objects.filter(
+            client=request.user, 
+            ).prefetch_related("negotiation")
         
-        data = [{
-            "id": project.pk,
-            "title": project.title,
-            "description": project.description,
-            "deadline": project.deadline,
-            "category": project.category.name, # type: ignore
-            "budget_min": project.budget_min,
-            "budget_max": project.budget_max,
-            "proposals": [{
-                    "id": proposal.pk,
-                    "title": proposal.message,
-                    "negociation": [{"id": negociation.pk, 
-                                     "message": negociation.message} 
-                                     for negociation in ProposalsNegociation.objects.filter(proposals=proposal, client=request.user)
-                                     ]
-                }
-                 for proposal in Proposals.objects.filter(project=project, client=request.user)
-                ]
-
-        } for project in projects]
-        return response.Response(data)
+        serializer = DashboardClientStartSerializer(proposals, many=True).data
+        print(len(connection.queries))
+        return response.Response(serializer, status=status.HTTP_200_OK)

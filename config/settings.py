@@ -2,19 +2,37 @@
 Configuration Django pour le starter d'authentification
 allauth headless (mode token) + DRF + React.
 """
-
+import os
 from datetime import timedelta
 from pathlib import Path
-import environ
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-env = environ.Env()
-environ.Env.read_env(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = "please change the secret key in production"
+def get_env(name, name2=None):
+    value = os.getenv(name, name2) if name2 else os.getenv(name)
+    if not value:
+        raise RuntimeError(f"{name} is not configured.")
+    return value
+
+
+
+SECRET_KEY = get_env("SECRET_KEY")
+
+#DEBUG = get_env("DEBUG", "False").lower() == "true"
 
 DEBUG = True
+
+MONCASH_CLIENT_ID = get_env("MONCASH_CLIENT_ID")
+
+MONCASH_CLIENT_SECRET = get_env("MONCASH_CLIENT_SECRET")
+
+MON_CASH_API_URL = get_env("MON_CASH_API_URL")
+
+
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
 
 
 INSTALLED_APPS = [
@@ -26,6 +44,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework_simplejwt",
+    "celery",
     "corsheaders",
     "api",
     "account",
@@ -91,8 +110,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
@@ -116,7 +135,7 @@ AUTH_USER_MODEL = "account.CustomUser"
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_ORIGINS = [
-    "http://localhost:5173",
+    "http://192.168.1.23:5173",
 ]
 
 

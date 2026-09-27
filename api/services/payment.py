@@ -1,5 +1,10 @@
-import requests as rq, json
+import requests, json
+from django.conf import settings
 
+
+DEBUG = settings.DEBUG
+CLIENT_ID = settings.MONCASH_CLIENT_ID
+CLIENT_SECRET = settings.MONCASH_CLIENT_SECRET
 
 
 class HooksPaymentQuery:
@@ -9,13 +14,5 @@ class HooksPaymentQuery:
         "NATCASH",
     ]
 
-    def send_rq_from_server(self, token):
-        try:
-            response = rq.post("", headers={}, json={})
-        except ConnectionAbortedError as e:
-            print(e)
-        except ConnectionRefusedError as e:
-            print(e)
-        else:
-            print(response)
-            
+    def get_token(self):
+        pass

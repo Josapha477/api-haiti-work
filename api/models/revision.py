@@ -1,9 +1,6 @@
 from django.conf import settings
 from django.db import models
-
 from api.models.contract import Contract
-
-
 
 
 class Revision(models.Model):
@@ -18,15 +15,15 @@ class Revision(models.Model):
     contract = models.ForeignKey(
         Contract,
         on_delete=models.CASCADE,
-        related_name="revisions"
+        related_name="revision_contract"
     )
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="requested_revisions"
+        related_name="revision_client"
     )
     description = models.TextField(
-        max_length=5000
+        max_length=30000
     )
     status = models.CharField(
         choices=Status.choices,

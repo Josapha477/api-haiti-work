@@ -20,7 +20,7 @@ class Project(models.Model):
 
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
-        related_name="project_for_client", 
+        related_name="project_client", 
         on_delete=models.CASCADE
         )
     title = models.CharField(
@@ -33,7 +33,7 @@ class Project(models.Model):
     )
     category = models.ForeignKey(
         Category, 
-        related_name="category_for_project", 
+        related_name="project_category", 
         on_delete=models.SET_NULL, 
         null=True
         )
@@ -63,7 +63,7 @@ class Project(models.Model):
         )
     skills = models.ManyToManyField(
         Skill, 
-        related_name="skills_for_project", 
+        related_name="project_skills", 
         blank=True
         )
     file = models.FileField(

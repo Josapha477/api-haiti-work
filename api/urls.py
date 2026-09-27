@@ -23,12 +23,13 @@ category_urls = [
 ]
 
 contract_urls = [
-    path("project/<int:project_id>/proposals/<int:proposals_id>/create/", contract.ContractView.as_view()),
+    path("project/<int:project_id>/proposals/<int:proposals_id>/contract/create/", contract.ContractView.as_view()),
     path("project/<int:project_id>/contract/<int:contract_id>/update/", contract.ContractView.as_view()),
     path("project/<int:project_id>/contract/cancelled/<int:contract_id>/", contract.ContractView.as_view()),
-    path("project/<int:project_id>/contract/get/", contract.ContractView.as_view()),
-    path("contract/get/<int:pk>/", contract.ContractView.as_view()), 
+    path("project/contract/get/", contract.ContractView.as_view()),
+    path("project/contract/<int:contract_id>/get/", contract.ContractView.as_view()), 
 ]
+
 
 delivry_urls = [
     path("contract/<int:contract_id>/delivry/create/", delivry.DelivryView.as_view()),
@@ -52,7 +53,7 @@ litiges_urls = [
 message_urls = [
     path("contract/<int:contract_id>/message/send/", message.MessageView.as_view()),
     path("contract/<int:contract_id>/message/get/", message.MessageView.as_view()),
-    path("contract/<int:contract_id>/message/update/<int:message_id>/", message.MessageView.as_view()),
+    path("contract/<int:contract_id>/message/update/", message.MessageView.as_view()),
 ]
 
 
@@ -86,23 +87,24 @@ proposals_negotiation_urls = [
     path("project/<int:project_id>/proposals/<int:proposals_id>/negociation/delete/<int:proposals_negociation_id>/", proposals_negotiation.ProposalsNegotiationView.as_view()),
     path("project/<int:project_id>/proposals/<int:proposals_id>/negociation/get/", proposals_negotiation.ProposalsNegotiationView.as_view()),
     path("project/<int:project_id>/proposals/<int:proposals_id>/negociation/<int:proposals_negociation_id>/get/", proposals_negotiation.ProposalsNegotiationView.as_view()),
-]
+    path("project/proposals/negociation/get/", proposals_negotiation.ProposalsNegotiationView.as_view()),
+]   
 
 
 proposals_urls = [
     path("project/<int:project_id>/proposals/freelance/create/", proposals.ProposalsView.as_view()),
     path("project/<int:project_id>/proposals/<int:proposals_id>/freelance/update/", proposals.ProposalsView.as_view()),
     path("project/<int:project_id>/proposals/<int:proposals_id>/freelance/delete/", proposals.ProposalsView.as_view()),
-    path("proposals/freelance/get/", proposals.ProposalsView.as_view()),
-    path("proposals/freelance/get/<int:proposals_id>/", proposals.ProposalsView.as_view()),
+    path("freelance/proposals/get/", proposals.ProposalsView.as_view()),
+    path("freelance/proposals/get/<int:proposals_id>/", proposals.ProposalsView.as_view()),
 ]
 
 
 reviews_urls = [
    path("contract/<int:contract_id>/review/create/", reviews.ReviewView.as_view()),
    path("contract/<int:contract_id>/review/<int:review_id>/update/", reviews.ReviewView.as_view()),
-   path("contract/<int:contract_id>/review/get/", reviews.ReviewView.as_view()),
-   path("contract/<int:contract_id>/review/<int:review_id>/get/", reviews.ReviewView.as_view()),
+   path("reviews/get/", reviews.ReviewView.as_view()),
+   path("review/<int:review_id>/get/", reviews.ReviewView.as_view()),
 ]
 
 marketplaces_urls = [
@@ -134,5 +136,6 @@ urlpatterns = (
     payments_urls + 
     proposals_negotiation_urls + 
     reviews_urls + 
-    skills_urls
+    skills_urls +
+    contract_urls
 )

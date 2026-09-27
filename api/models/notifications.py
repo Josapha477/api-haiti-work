@@ -10,7 +10,7 @@ class Notifications(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="notification_user"
+        related_name="user_notification"
         )
     title = models.CharField(
         max_length=300, 

@@ -55,7 +55,7 @@ class FreelanceProfileSerializer(serializers.ModelSerializer):
             "is_active", "country", "is_profil_completed",
             "created_at", "updated_at"
             ]
-        read_only_fiedls = [
+        read_only_fields = [
             "rating", "balance", 
             "ammount_win_total", 
             "is_profil_completed",
@@ -64,12 +64,19 @@ class FreelanceProfileSerializer(serializers.ModelSerializer):
 
 
 
+class ClientProfileProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ClientProfile
+        fields = ["avatar", "first_name", "last_name", "company_name", "bio"]
+
 
 
 class UserSerializer(serializers.ModelSerializer):
+    client_profile = ClientProfileProjectSerializer(read_only=True)
     class Meta:
         model = CustomUser
-        fields = ("id", "username", "role")
+        fields = ("id", "username", "role", "client_profile")
+
 
 
 class RegisterSerializer(serializers.ModelSerializer):

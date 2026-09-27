@@ -4,10 +4,7 @@ from api.models.project import Project
 from api.models.proposals import Proposals
 
 
-class ProposalsNegociation(models.Model):
-    class Role(models.TextChoices):
-        CLIENT = "client", "Client"
-        FREELANCE= "freelance", "Freelance"
+class ProposalsNegotiation(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "En attente"
@@ -17,29 +14,31 @@ class ProposalsNegociation(models.Model):
     project = models.ForeignKey(
         Project, 
         on_delete=models.CASCADE, 
-        related_name="project_for_proposals_negotiation"
+        related_name="proposals_negotiation_project"
+        )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="proposals_negotiation_sender"
         )
     proposals = models.ForeignKey(
         Proposals, 
         on_delete=models.CASCADE, 
-        related_name="proposals_for_negociation"
+        related_name="negotiation"
         )
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="client_proposals_negotiation"
+        related_name="negociation_client"
         )
     freelance = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="freelance_proposals_negotiation"
+        related_name="negociation_freelance"
         )
     message = models.TextField(
         help_text="message pour la negociation"
     )
-    role = models.CharField(
-        choices=Role.choices
-        )
     price = models.DecimalField(
         max_digits=10, 
         decimal_places=2

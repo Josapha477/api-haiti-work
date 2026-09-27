@@ -20,8 +20,8 @@ class ProposalsView(APIView):
                 "detail": "Seul les freelance peuvent faire une proposition",
             },   status=status.HTTP_401_UNAUTHORIZED)
         
-        greet_proposals = Proposals.objects.filter(freelance=request.user, project=project_id).exists()
-        if greet_proposals:
+        proposals_exists = Proposals.objects.filter(freelance=request.user, project=project_id).exists()
+        if proposals_exists:
             return response.Response({
                 "detail": "Vous envoyez deja une proposition sur ce project"
                 },  status=status.HTTP_403_FORBIDDEN)
@@ -48,9 +48,13 @@ class ProposalsView(APIView):
 
     def get(self, request, proposals_id=None):
         if proposals_id is not None:
-            proposals = get_object_or_404(Proposals, freelance=request.user, pk=proposals_id)
+            proposals = get_object_or_404(
+                Proposals,
+                freelance=request.user, 
+                pk=proposals_id
+                )
         else:
-            proposals = Proposals.objects.filter(freelance=request.user)
+            proposals = Proposals.objects.filter(freelance=request.user).select_related("project", "client", "freelance")
         return response.Response(ProposalSerializer(proposals, many=True if proposals_id is None else False).data, status=status.HTTP_200_OK)
     
 

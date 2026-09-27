@@ -25,12 +25,12 @@ class Litiges(models.Model):
     opened_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="litige_for_user"
+        related_name="user"
         )
     contract = models.ForeignKey(
         Contract, 
         on_delete=models.CASCADE, 
-        related_name="litige_for_contract"
+        related_name="litiges"
         )
     title = models.CharField(
         default="", 
@@ -76,12 +76,12 @@ class MessageLitige(models.Model):
     litige = models.ForeignKey(
         Litiges, 
         on_delete=models.CASCADE, 
-        related_name="litige_for_contract"
+        related_name="message_litige"
         )
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="sender_message_litige"
+        related_name="sent_message_litige"
         )
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -110,12 +110,12 @@ class PieceJointe(models.Model):
     litige = models.ForeignKey(
         Litiges, 
         on_delete=models.CASCADE, 
-        related_name="piece_jointe_for_litige"
+        related_name="litige"
         )
     send_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="sender_file"
+        related_name="sent_file_litige"
         )
     file = models.FileField(
         upload_to="litiges/%Y/%m/%d/"

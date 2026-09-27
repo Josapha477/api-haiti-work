@@ -12,21 +12,21 @@ class Proposals(models.Model):
 
     project = models.ForeignKey(
         Project, 
-        related_name="project_for_proposal", 
+        related_name="proposals_project", 
         on_delete=models.CASCADE
         )
     freelance = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
-        related_name="freelance_for_proposal", 
+        related_name="proposals_freelance", 
         on_delete=models.CASCADE
         )
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="proposal_for_client"
+        related_name="proposals_client"
         )
     message = models.TextField(
-        max_length=10000
+        max_length=30000
         )
     price = models.DecimalField(
         max_digits=10, 

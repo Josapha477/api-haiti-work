@@ -11,28 +11,31 @@ class LitigeView(views.APIView):
 
     permission_classes = [permissions.IsAuthenticated, PermissionAction]
 
-    def post(self, request, contract_id=None):
+    def post(self, request, contract_id):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
-        if contract_id == None:
-            return response.Response({"detail": "contract_id contract is required"}, status=status.HTTP_400_BAD_REQUEST)
         if is_freelance:
-            contract = get_object_or_404(Contract, pk=contract_id, freelance=request.user)
+            contract = get_object_or_404(
+                Contract, 
+                pk=contract_id, 
+                freelance=request.user
+            )
         else:
-            contract = get_object_or_404(Contract, client=request.user, pk=contract_id)
-
+            contract = get_object_or_404(
+                Contract, 
+                client=request.user, 
+                pk=contract_id
+            )
         serializer = Litigeserializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         litiges = serializer.save(
             user=request.user,
             contract=contract,
         )
-
         return response.Response(Litigeserializer(litiges).data, status=status.HTTP_201_CREATED)
     
+    
     def get(self, request, litige_id=None):
-
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
-
         if litige_id is not None:
             if is_freelance:
                 litiges = get_object_or_404(Litiges, pk=litige_id, freelance=request.user)

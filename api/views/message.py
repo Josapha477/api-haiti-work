@@ -7,30 +7,45 @@ from api.models.contract import Contract
 from api.permissions.permission_actions import PermissionAction
 from api.serializers.messages import MessageSerializer
 from api.models.messages import Message
+from django.db.models import Q
+from api.services.message import mark_contract_message_as_read
+from django.db import reset_queries, connection
 
 
 class MessageView(APIView):
     permission_classes = [permissions.IsAuthenticated, PermissionAction]
 
-    def post(self, request, contract_id=None):
+    def post(self, request, contract_id):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
-        if contract_id == None:
-            return response.Response({"detail": " contract is required"}, status=status.HTTP_400_BAD_REQUEST)
         if is_freelance:
-            contract = get_object_or_404(Contract, pk=contract_id, freelance=request.user)
+            contract = get_object_or_404(
+                Contract, 
+                pk=contract_id, 
+                freelance=request.user
+            )
         else:
-            contract = get_object_or_404(Contract, pk=contract_id, client=request.user)
+            contract = get_object_or_404(
+                Contract, 
+                pk=contract_id, 
+                client=request.user
+            )
         serializer = MessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         message = serializer.save(
-            user=request.user,
-            contract=contract
+            sender=request.user,
+            contract=contract,
+            recipient=contract.client if is_freelance else contract.freelance
         )
         return response.Response(MessageSerializer(message).data, status=status.HTTP_201_CREATED)
     
 
-    def get(self, request, contract_id=None, message_id=None):
-        if not contract_id:
-            return response.Response({"detail": "the contract_id is request"}, status=status.HTTP_400_BAD_REQUEST)
-        message = Message.objects.filter(user=request.user, contract=contract_id)
-        return response.Response(MessageSerializer(message).data, status=status.HTTP_200_OK)
+    def get(self, request, contract_id):
+        reset_queries()
+        messages = Message.objects.filter(
+            Q(sender=request.user) | Q(recipient=request.user),
+            contract_id=contract_id,
+            ).order_by("created_at")
+        serializer = MessageSerializer(messages, many=True).data
+        mark_contract_message_as_read(request.user, contract_id)
+        print(len(connection.queries))
+        return response.Response(serializer, status=status.HTTP_200_OK)

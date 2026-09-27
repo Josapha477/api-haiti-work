@@ -8,7 +8,7 @@ class ReviewSerializer(serializers.ModelSerializer):
     class Meta:
         model = Review
         fields = (
-            "id", "author", "recipient", "contract", "note", "avis", "created_at", "updated_at",
+            "id", "author", "recipient", "contract", "note", "review", "created_at", "updated_at",
         )
         read_only_fields = ['author', 'recipient', 'contract']
 

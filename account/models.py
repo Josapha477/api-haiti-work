@@ -45,7 +45,8 @@ class FreelanceProfile(models.Model):
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, 
-        on_delete=models.CASCADE, 
+        on_delete=models.CASCADE,
+        related_name="freelance_profile",
         help_text="l'autheur du profile"
         )
     avatar = models.ImageField(
@@ -79,7 +80,7 @@ class FreelanceProfile(models.Model):
     category = models.ForeignKey(
         Category, 
         on_delete=models.CASCADE, 
-        related_name="category_for_freelance",
+        related_name="profile",
         null=True,
         blank=True
         )
@@ -94,8 +95,7 @@ class FreelanceProfile(models.Model):
         )
     skills = models.ManyToManyField(
         Skill, 
-        related_name='skills_for_freelance', 
-        blank=True
+        related_name='profile'
         )
     phone = models.CharField(
         max_length=30, 
@@ -144,7 +144,8 @@ class ClientProfile(models.Model):
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, 
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        related_name="client_profile"
         )
     avatar = models.ImageField(
         upload_to='client_profile_images/',
@@ -208,7 +209,7 @@ class PortfolioItem(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE,
-        related_name="portfolio_for_user"
+        related_name="portfolio"
         )
     title = models.CharField(
         max_length=255

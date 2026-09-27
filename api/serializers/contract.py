@@ -10,10 +10,10 @@ class ContractSerializer(serializers.ModelSerializer):
         fields = (
             "id", "project", "client", "freelance", "price", "title", "description",
             "deadline", "deliverables", "condition", "revision_limit", "started_at", 
-            "submitted_at", "completed_at", "canceled_at", "client_accepted", "freelance_acepted", "status", "created_at", 
-            "update_at"
+            "submitted_at", "completed_at", "canceled_at", "cliend_accepted", "freelance_accepted", "status", "created_at", 
+            "updated_at"
           )
-        read_only_fields = ['project', 'client', 'freelance', 'status']
+        read_only_fields = ['project', 'client', 'freelance', 'status', 'title', 'description', 'deadline']
 
         def valiate_title(self, value):
             return value

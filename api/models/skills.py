@@ -14,7 +14,7 @@ class Skill(models.Model):
     category = models.ForeignKey(
             Category,
             on_delete=models.CASCADE,
-            related_name="skills_for_category"
+            related_name="category_skills"
     )
 
     def __str__(self):

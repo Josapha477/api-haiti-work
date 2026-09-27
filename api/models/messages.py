@@ -5,18 +5,18 @@ from django.conf import settings
 
 class Message(models.Model):
     class Status(models.TextChoices):
-        READ = "read", "Lire"
-        UNREAD = "unread", "Pas encore lire"
+        READ = "read", "Lu"
+        UNREAD = "unread", "Non lu"
 
     contract = models.ForeignKey(
         Contract, 
         on_delete=models.CASCADE, 
-        related_name="message_for_contract"
+        related_name="message_contract"
         )
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 
-        related_name="sender_message"
+        related_name="sent_message"
         )
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, 

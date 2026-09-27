@@ -12,22 +12,22 @@ class Delivry(models.Model):
         REVISION_REQUESTED = "revision requested", "Demande de revision"
 
     project = models.ForeignKey(
-        Project, on_delete=models.CASCADE, related_name="delivry_for_project"
+        Project, on_delete=models.CASCADE, related_name="delivery"
     )
     contract = models.ForeignKey(
         Contract,
         on_delete=models.CASCADE,
-        related_name="contract_for_delivry",
+        related_name="delivery_contract",
     )
     client = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="client_for_delivry"
+        related_name="delivery_client"
     )
     freelance = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="freelance_for_delivry"
+        related_name="delivery_freelance"
     )
     title = models.CharField(
         max_length=200,

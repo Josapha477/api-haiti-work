@@ -6,7 +6,6 @@ from .serializers import ClientProfileSerializer, FreelanceProfileSerializer, Po
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import ClientProfile, CustomUser, FreelanceProfile, PortfolioItem
-from rest_framework.viewsets import ViewSet
 
 
 class RegisterView(APIView):
@@ -54,9 +53,9 @@ class ClientProfileView(APIView):
             status=status.HTTP_200_OK,
         )
 
-    def patch(self, request):
+    def put(self, request):
         qs = get_object_or_404(ClientProfile, user=request.user)
-        serializer = FreelanceProfileSerializer(qs, data=request.data, partial=True)
+        serializer = ClientProfileSerializer(qs, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(
@@ -76,7 +75,7 @@ class FreelanceProfileView(APIView):
             status=status.HTTP_200_OK,
         )
     
-    def patch(self, request):
+    def put(self, request):
         qs = get_object_or_404(FreelanceProfile, user=request.user)
         serializer = FreelanceProfileSerializer(qs, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

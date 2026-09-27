@@ -2,7 +2,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import views, status, permissions, response
 from account.models import CustomUser
 from api.models.project import Project
-from api.models.proposals_negociation import ProposalsNegociation
+from api.models.proposals_negociation import ProposalsNegotiation
 from api.serializers.proposals_negotiation import ProposalsNegotiationSerializer
 from api.models.proposals import Proposals
 
@@ -17,26 +17,17 @@ class ProposalsNegotiationView(views.APIView):
 
     def can_user_create_negociation(self, user, obj_proposals):
         is_freelance = user.role == CustomUser.Roles.FREELANCE
-        negociation = ProposalsNegociation.objects.filter(
+        limit_is_busy = None
+        my_turn = None
+        negociation = ProposalsNegotiation.objects.filter(
             project=obj_proposals.project,
             proposals=obj_proposals,
             freelance=obj_proposals.freelance,
             client=obj_proposals.client,
         ).count()
-        if is_freelance and negociation % 2 != 0:
+        if is_freelance and negociation % 2 != 0 and negociation + 1 <= self.LIMITE_NEGOTIATION:
             return True
-        elif not is_freelance and negociation % 2 == 0:
-            return True
-        return False
-
-    def _perform_user_create_negociation_limit(self, obj_proposals):
-        negocation = ProposalsNegociation.objects.filter(
-            project=obj_proposals.project,
-            proposals=obj_proposals,
-            freelance=obj_proposals.freelance,
-            client=obj_proposals.client,
-        ).count()
-        if negocation + 1 <= self.LIMITE_NEGOTIATION:
+        elif not is_freelance and negociation % 2 == 0 and negociation + 1 <= self.LIMITE_NEGOTIATION:
             return True
         return False
 
@@ -48,25 +39,21 @@ class ProposalsNegotiationView(views.APIView):
                 Proposals, 
                 freelance=request.user, 
                 pk=proposals_id, 
-                project=project_id
+                project=project_id,
+                status=Proposals.Status.PENDING
             )
         else:
             proposals = get_object_or_404(
                 Proposals, 
                 client=request.user, 
                 pk=proposals_id, 
-                project=project_id
+                project=project_id,
+                status=Proposals.Status.PENDING
             )
 
         if not self.can_user_create_negociation(request.user, proposals):
             return response.Response(
                 {"detail": "Attend votre tour"}, 
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        
-        if not self._perform_user_create_negociation_limit(proposals):
-            return response.Response(
-                {"detail": "Vous avez atteinte votre limites de negotiation."},
                 status=status.HTTP_401_UNAUTHORIZED
             )
         
@@ -83,6 +70,7 @@ class ProposalsNegotiationView(views.APIView):
             proposals=proposals,
             freelance=request.user if is_freelance else proposals.freelance,
             client=proposals.client if is_freelance else request.user,
+            sender=request.user,
         )
         return response.Response(
             ProposalsNegotiationSerializer(proposals_negotiation).data, 
@@ -99,7 +87,7 @@ class ProposalsNegotiationView(views.APIView):
                     freelance=request.user, 
                     pk=proposals_negociation_id, 
                     project_id=project_id, 
-                    proposals_id=proposals_id
+                    proposals_id=proposals_id,
                 )
             else:
                 negociation = get_object_or_404(
@@ -107,22 +95,26 @@ class ProposalsNegotiationView(views.APIView):
                     client=request.user, 
                     pk=proposals_negociation_id, 
                     project_id=project_id, 
-                    proposals_id=proposals_id
+                    proposals_id=proposals_id,
                 )
 
         elif is_freelance:
-            negociation = ProposalsNegociation.objects.filter(
+            negociation = ProposalsNegotiation.objects.filter(
             project=project_id,
             proposals=proposals_id,
             freelance=request.user,
+        ).select_related(
+            "project", "client", "freelance", "sender", "proposals"
         )
         else:
-            negociation = ProposalsNegociation.objects.filter(
+            negociation = ProposalsNegotiation.objects.filter(
                 project=project_id,
                 proposals=proposals_id,
                 client=request.user,
+        ).select_related(
+            "project", "client", "freelance", "sender", "proposals"
         )
-
+            
         return response.Response(
             ProposalsNegotiationSerializer(negociation, many=True).data,
             status=status.HTTP_200_OK,
@@ -132,7 +124,7 @@ class ProposalsNegotiationView(views.APIView):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
         if is_freelance:
             negociation = get_object_or_404(
-                ProposalsNegociation, 
+                ProposalsNegotiation, 
                 freelance=request.user, 
                 project_id=project_id, 
                 proposals_id=proposals_id, 
@@ -140,7 +132,7 @@ class ProposalsNegotiationView(views.APIView):
             )
         else:
             negociation = get_object_or_404(
-                ProposalsNegociation, 
+                ProposalsNegotiation, 
                 client=request.user, 
                 project_id=project_id, 
                 proposals_id=proposals_id, 
@@ -159,12 +151,11 @@ class ProposalsNegotiationView(views.APIView):
             status=status.HTTP_200_OK
         )
 
-
     def delete(self, request, project_id, proposals_id, proposals_negociation_id):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE
         if is_freelance:
             negociation = get_object_or_404(
-                ProposalsNegociation, 
+                ProposalsNegotiation, 
                 freelance=request.user, 
                 project_id=project_id, 
                 proposals_id=proposals_id, 
@@ -172,7 +163,7 @@ class ProposalsNegotiationView(views.APIView):
             )
         else:
             negociation = get_object_or_404(
-                ProposalsNegociation, 
+                ProposalsNegotiation, 
                 client=request.user, 
                 project_id=project_id, 
                 proposals_id=proposals_id, 
@@ -183,3 +174,4 @@ class ProposalsNegotiationView(views.APIView):
             {"message": f"{negociation.message[:20]}"},
             status=status.HTTP_204_NO_CONTENT,
         )
+    
