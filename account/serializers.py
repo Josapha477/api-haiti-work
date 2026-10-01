@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
-
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from api.models.category import Category
 from api.models.skills import Skill
 from api.serializers.category import CategorySerializer
@@ -9,11 +9,11 @@ from .models import CustomUser
 from .models import ClientProfile
 from .models import FreelanceProfile
 from .models import PortfolioItem
-
+from django.db import transaction
+from .tasks import send_email_verification
 
 def get_token_refresh(user):
     refresh = RefreshToken.for_user(user)
-
     return {
         "refresh": str(refresh),
         "access": str(refresh.access_token),
@@ -24,7 +24,11 @@ def get_token_refresh(user):
 class ClientProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClientProfile
-        fields = "__all__"
+        fields = [
+            "id", "user", "avatar", "first_name", 
+            "last_name", "gender", "company_name", "phone", "project_publiched",
+            "depence_total", "website", "bio", "created_at", "updated_at"
+        ]
 
 
 
@@ -61,8 +65,6 @@ class FreelanceProfileSerializer(serializers.ModelSerializer):
             "is_profil_completed",
             "created_at", "updated_at"
             ]
-
-
 
 class ClientProfileProjectSerializer(serializers.ModelSerializer):
     class Meta:
@@ -102,27 +104,78 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "confirm_password": "Les mot de passe ne correspond pas."
             })
+        if not attrs["role"]:
+            raise serializers.ValidationError({
+                "role": "Il faut choisir un role pour enregistrer."
+            })
         return attrs
     
     
     def create(self, validated_data):
         validated_data.pop("confirm_password")
-
-        user = CustomUser.objects.create_user(
+        with transaction.atomic():
+            user = CustomUser.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data['password'],
             role=validated_data["role"],
         )
+            transaction.on_commit(lambda:self.create_profile_user(user))
+            transaction.on_commit(lambda:send_email_verification.delay(user.email)) # type: ignore
+            return user
 
+
+    def create_profile_user(self, user):
         if user.role == CustomUser.Roles.FREELANCE:
             FreelanceProfile.objects.create(user=user)
         else:
             ClientProfile.objects.create(user=user)
         return user
     
+    
 
 class PortfolioItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = PortfolioItem
         fields = '__all__'
+
+
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+      def validate(self, attrs):
+
+        data = super().validate(attrs)
+        data['user'] = { # type: ignore
+	    "id": self.user.id, # type: ignore
+        "username": self.user.username, # type: ignore
+        "role": self.user.role  # type: ignore
+   }
+        return data
+
+
+
+class ProfilePublicFreenlanceSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(read_only=True)
+    skills = SkillSerializer(read_only=True, many=True)
+    class Meta:
+        model = FreelanceProfile
+        fields = [
+            "id", "first_name", 
+            "last_name", "avatar",
+            "bio", "gender", "rating",
+            "category", "hourly_rate",
+            "year_experience", "skills",
+            "country", "created_at"
+        ]
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["reviews"] = 10
+        data["completed_projects"] = 5
+        return data
+
+
+class ProfilePublicClientSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ClientProfile
+        fields = ["avatar", "first_name", "last_name", "company_name", "bio", "created_at", "updated_at"]

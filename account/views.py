@@ -1,11 +1,23 @@
+from amqp import NotFound
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import permissions, status
-from .serializers import ClientProfileSerializer, FreelanceProfileSerializer, PortfolioItemSerializer, RegisterSerializer, UserSerializer, get_token_refresh
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from .serializers import (
+    ClientProfileSerializer, 
+    FreelanceProfileSerializer, 
+    PortfolioItemSerializer,
+    ProfilePublicClientSerializer,
+    ProfilePublicFreenlanceSerializer, 
+    RegisterSerializer, 
+    UserSerializer, 
+    get_token_refresh
+    )
 from rest_framework_simplejwt.views import TokenObtainPairView
-from .models import ClientProfile, CustomUser, FreelanceProfile, PortfolioItem
+from .models import ClientProfile, CustomUser, FreelanceProfile, PortfolioItem, VerifycationCode
+from .serializers import CustomTokenObtainPairSerializer
+from .services.utils import check_code
+
 
 
 class RegisterView(APIView):
@@ -16,7 +28,6 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-
         tokens = get_token_refresh(user)
         return Response(
             {
@@ -26,16 +37,6 @@ class RegisterView(APIView):
         )
 
 
-class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-      def validate(self, attrs):
-
-        data = super().validate(attrs)
-        data['user'] = { # type: ignore
-	    "id": self.user.id, # type: ignore
-        "username": self.user.username, # type: ignore
-        "role": self.user.role  # type: ignore
-   }
-        return data
 
 
 class LoginView(TokenObtainPairView):
@@ -112,7 +113,7 @@ class PortfolioItemView(APIView):
         
     
 
-    def patch(self, request, portfolio_id):
+    def put(self, request, portfolio_id):
        porfolio = get_object_or_404(PortfolioItem, user=request.user, portfolio_id=portfolio_id)
        serializer = PortfolioItemSerializer(porfolio, data=request.data)
        serializer.is_valid(raise_exception=True)
@@ -133,9 +134,51 @@ class PortfolioItemView(APIView):
 
 
 class Me(APIView):
-    
     permission_classes = [permissions.IsAuthenticated]
-
     def get(self, request):
         user = request.user
         return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
+
+
+class ProfileFreelancePublicView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, freelance_id):
+        profile = get_object_or_404(FreelanceProfile,user=freelance_id)
+        return Response(ProfilePublicFreenlanceSerializer(profile, context={"request": request}).data, status=status.HTTP_200_OK)
+    
+
+
+class ProfileClientPublicView(APIView):
+   permission_classes = [permissions.IsAuthenticated]
+
+   def get(self, request, client_id):
+       profile = get_object_or_404(ClientProfile, user=client_id)
+       return Response(ProfilePublicClientSerializer(
+           profile, context={"request": request}).data, status=status.HTTP_200_OK)
+   
+
+
+class VerifyEmail(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        if request.user.is_active:
+            return Response({"message": "Cette email est deja verifie"}, status=status.HTTP_200_OK)
+        code = request.data.get("code", None)
+        if not code:
+            return Response({"error": "code manquant dans la requete"}, status=status.HTTP_400_BAD_REQUEST)
+        obj = get_object_or_404(VerifycationCode, user=request.user)
+        code_hash = obj.code_hash
+        created_at = obj.created_at
+        attempts = obj.attempts
+        is_valide, error = check_code(code, code_hash, created_at, attempts)
+        if is_valide:
+            user = request.user
+            user.is_active = True
+            user.save()
+            return Response({"message": "Votre Email verifier avec success"}, status=status.HTTP_200_OK)
+        return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
+        
+            
+

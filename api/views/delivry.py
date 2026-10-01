@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from api.permissions.permission_actions import PermissionAction
 
 
-class DelivryView(APIView):
+class DeliveryView(APIView):
     permission_classes = [permissions.IsAuthenticated, PermissionAction]
     serializer_class = DelivrySerializer
 

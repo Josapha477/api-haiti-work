@@ -2,7 +2,15 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from .views import Me, PortfolioItemView
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
-from .views import RegisterView, LoginView, FreelanceProfileView, ClientProfileView, PortfolioItemView
+from .views import (
+    RegisterView, 
+    LoginView, 
+    FreelanceProfileView, 
+    ClientProfileView, 
+    PortfolioItemView,
+    ProfileClientPublicView,
+    ProfileFreelancePublicView
+    )
 
 
 urlpatterns = [
@@ -14,5 +22,7 @@ urlpatterns = [
     path("profile/client/", ClientProfileView.as_view()),
     path("user/me/", Me.as_view(), name="me"),
     path("freelance/portfolio/", PortfolioItemView.as_view(), name="list_portfolio"),
-    path("freelance/portfolio/<int:pk>", PortfolioItemView.as_view(), name="")
+    path("freelance/portfolio/<int:pk>", PortfolioItemView.as_view(), name=""),
+    path("freelance/<str:freelance_id>/profile/public/", ProfileFreelancePublicView.as_view()),
+    path("client/<str:client_id>/profile/public/", ProfileClientPublicView.as_view())
 ]

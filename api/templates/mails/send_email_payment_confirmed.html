@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block preheader %}Le paiement du contrat "{{ contract.title }}" est confirmé.{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 16px; font-size:20px; color:#111827;">Paiement sécurisé 💰</h1>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Bonjour {{ freelance.username }},
+</p>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Le client a payé <strong>{{ contract.price }} HTG</strong> pour le contrat
+  <strong>{{ contract.title }}</strong>. Les fonds sont sécurisés, tu peux démarrer le travail.
+</p>
+{% include "mails/_button.html" with url=contract_url label="Voir le contrat" %}
+{% endblock %}

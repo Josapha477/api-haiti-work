@@ -1,28 +1,35 @@
 from celery import shared_task
-from api.models.contract import Contract
 from api.models.project import Project
 from api.models.proposals import Proposals
 from api.models.proposals_negociation import ProposalsNegotiation
 
 
 @shared_task
-def hello_world(name):
-    print(f"Bonjour {name},celery depuis django !")
-
+def perform_update_status_after_creation_contract(
+    contract_id:int, 
+    project_id:int, 
+    proposals_items_id:int,  
+    is_proposal:bool=False):
+    update_project_status_after_creation_contract.delay(project_id) # type: ignore
+    update_status_propopals_after_creation_contract.delay(project_id, proposals_items_id) # type: ignore
+    if not is_proposal:
+        update_status_proposals_negotiation_after_creation_contract.delay(project_id, proposals_items_id) # type: ignore
+    
 
 
 """ TASKS AFTER CREATION CREATION"""
 @shared_task
-def update_propopals_project_after_creation_contract(project_id, proposal_id):
+def update_status_propopals_after_creation_contract(project_id, proposals_id):
+    print("taches de proposition executer !")
     proposals_rejeted = Proposals.objects.filter(
         project=project_id
     ).exclude(
-        pk=proposal_id
+        pk=proposals_id
     ).update(status=Proposals.Status.REJECTED)
 
     proposals_accepted = Proposals.objects.filter(
         project_id=project_id,
-        pk=proposal_id,
+        pk=proposals_id,
         ).update(
         status=Proposals.Status.ACCEPTED
         )
@@ -31,7 +38,8 @@ def update_propopals_project_after_creation_contract(project_id, proposal_id):
 
 
 @shared_task
-def update_proposals_negotiation_project_after_creation_contract(project_id, proposals_id):
+def update_status_proposals_negotiation_after_creation_contract(project_id, proposals_id):
+    print("taches de negociation executer !")
     negotiation_rejected = ProposalsNegotiation.objects.filter(
         project_id=project_id
     ).exclude(
@@ -47,5 +55,16 @@ def update_proposals_negotiation_project_after_creation_contract(project_id, pro
 
 
 
+@shared_task
+def update_project_status_after_creation_contract(project_id):
+    print("taches de project executer !")
+    project_updated = Project.objects.filter(pk=project_id).update(status=Project.Status.IN_PROGRESS)
+    return project_updated
+
+
+
+@shared_task
+def send_mail_after_creation_contract():
+    pass
 
 """ TASK FOR PROJECT AFTER CREATION """

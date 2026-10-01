@@ -31,15 +31,15 @@ contract_urls = [
 ]
 
 
-delivry_urls = [
-    path("contract/<int:contract_id>/delivry/create/", delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/update/<int:delivry_id>/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/delete/<int:delivry_id>/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/get/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>delivry/get/<int:delivry_id>/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/accepted/<int:delivry_id>/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/rejected/<int:delivry_id>/",  delivry.DelivryView.as_view()),
-    path("contract/<int:contract_id>/delivry/revision/requested/<int:delivry_id>/",  delivry.DelivryView.as_view()),
+delivery_urls = [
+    path("contract/<int:contract_id>/delivry/create/", delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/update/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/delete/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/get/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>delivry/get/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/accepted/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/rejected/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivry/revision/requested/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
 ]
 
 
@@ -126,7 +126,7 @@ skills_urls = [
 urlpatterns = (
     category_urls +
     dashboards_urls + 
-    delivry_urls + 
+    delivery_urls + 
     litiges_urls + 
     marketplaces_urls + 
     message_urls + 

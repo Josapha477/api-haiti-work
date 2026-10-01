@@ -9,7 +9,7 @@ from api.serializers.proposals_negotiation import ProposalsNegotiationSerializer
 class DashboardSerializerNegotiation(serializers.ModelSerializer):
     class Meta:
         model = ProposalsNegotiation
-        fields = ["id", "client", "freelance", "sender", "proposals", "project", "message", "price", "deadline"]
+        fields = ["id", "client", "freelance", "sender", "proposals", "project", "status", "message", "price", "deadline"]
 
 
 class DashboardFreelanceStatsSerializer(serializers.ModelSerializer):

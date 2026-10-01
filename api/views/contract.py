@@ -1,67 +1,56 @@
+from rest_framework.exceptions import NotFound
 from rest_framework import views, status, permissions, response
 from account.models import CustomUser
 from api.models.contract import Contract
-from api.models.project import Project
 from api.models.proposals_negociation import ProposalsNegotiation
 from api.models.proposals import Proposals
 from django.shortcuts import get_object_or_404
 from api.serializers.contract import ContractSerializer
 from api.permissions.permission_actions import PermissionAction
+from api.services.contract import get_proposals_items, type_is_proposals, user_can_create_contract
 from django.db import transaction
-
+from api.tasks import perform_update_status_after_creation_contract
 
 
 class ContractView(views.APIView):
-    CLASS_MAP = {
+    CLASS_MAP  = {
         "proposals": Proposals,
         "proposals_negotiation": ProposalsNegotiation,
     }
     permission_classes = [permissions.IsAuthenticated, PermissionAction]
 
-    @transaction.atomic()
     def post(self, request, project_id, proposals_id):
-        models = self.CLASS_MAP[request.data.get("proposal_type")]
-        is_freelance = request.user.role == CustomUser.Roles.FREELANCE
+        with transaction.atomic():
+            proposals_items_id = None
+            is_proposal = type_is_proposals(request.data.get("proposal_type"))
+            is_freelance = request.user.role == CustomUser.Roles.FREELANCE
+            proposal = get_proposals_items(request, project_id, proposals_id, self.CLASS_MAP)
+            
+            if not user_can_create_contract(request, proposal, is_proposal):
+                return NotFound("Message d'erreur a ajouter ")
+            if is_proposal:
+                proposals_items_id = proposals_id
+            else:
+                proposals_items_id = proposal.proposals.pk  # type: ignore
+            contract = Contract.objects.create(
+                project=proposal.project,
+                client=proposal.client if is_freelance else request.user,
+                freelance=request.user if is_freelance else proposal.freelance,
+                price=proposal.price,
+                title=proposal.project.title,
+                description=proposal.project.description,
+                deadline=proposal.deadline,
+            )
+            transaction.on_commit(
+                lambda: perform_update_status_after_creation_contract.delay( # type: ignore
+                    contract.pk, 
+                    project_id, 
+                    proposals_items_id,
+                    is_proposal
+                    ) 
+                ) 
+        return response.Response(ContractSerializer(contract).data, status=status.HTTP_201_CREATED)
 
-        if is_freelance:
-            proposal = get_object_or_404(
-                models.objects.select_related("project"), 
-                freelance=request.user, 
-                project=project_id, 
-                pk=proposals_id
-            )
-        else:
-            proposal = get_object_or_404(
-                models.objects.select_related("project"), 
-                client=request.user, 
-                project=project_id, 
-                pk=proposals_id
-            )
-        if is_freelance and proposal.freelance != request.user:
-            return response.Response( 
-                status=status.HTTP_404_NOT_FOUND
-            )
-        elif not is_freelance and proposal.client != request.user:
-            return response.Response(
-                status=status.HTTP_404_NOT_FOUND
-            )
-        contract = Contract.objects.create(
-            project=proposal.project,
-            client=proposal.client if is_freelance else request.user,
-            freelance=request.user if is_freelance else proposal.freelance,
-            price=proposal.price,
-            title=proposal.project.title,
-            description=proposal.project.description,
-            deadline=proposal.deadline,
-            )
-        proposal.status = Proposals.Status.ACCEPTED
-        proposal.project.status = Project.Status.IN_PROGRESS
-        proposal.save()
-        proposal.project.save()
-        return response.Response(
-                ContractSerializer(contract).data,
-                status=status.HTTP_201_CREATED
-            )
     
     def get(self, request, contract_id=None):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE

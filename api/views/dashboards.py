@@ -2,7 +2,6 @@ from rest_framework import views, permissions, response, status
 from api.models.proposals import Proposals
 from django.db import connection, reset_queries
 from api.serializers.dashboard import DashboardClientStartSerializer, DashboardFreelanceStatsSerializer
-from api.tasks import hello_world
 
 
 class DashboardFreelanceView(views.APIView):
@@ -18,8 +17,6 @@ class DashboardFreelanceView(views.APIView):
             ).only("negotiation__id", "negotiation__project__id", "negotiation__proposals_id", "negotiation__message")
         serializer = DashboardFreelanceStatsSerializer(proposals, many=True)
         data = serializer.data
-        name = "Midley"
-        hello_world.delay(name) # type: ignore
         return response.Response(
             data,
             status=status.HTTP_200_OK

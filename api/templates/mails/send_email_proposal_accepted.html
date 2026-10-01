@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block preheader %}Ta proposition sur "{{ project.title }}" a été acceptée !{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 16px; font-size:20px; color:#111827;">Proposition acceptée ✅</h1>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Bonjour {{ freelance.username }},
+</p>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Bonne nouvelle : ta proposition pour <strong>{{ project.title }}</strong> a été acceptée par
+  {{ client.username }}. Le contrat est en cours de création.
+</p>
+{% include "mails/_button.html" with url=project_url label="Voir le projet" %}
+{% endblock %}

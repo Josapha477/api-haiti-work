@@ -1,0 +1,12 @@
+{# Bouton d'action réutilisable. Usage : {% include "mails/_button.html" with url=contract_url label="Voir le contrat" %} #}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+  <tr>
+    <td style="border-radius:8px; background-color:#4f46e5;">
+      <a href="{{ url }}" target="_blank"
+         style="display:inline-block; padding:12px 24px; font-size:14px; font-weight:bold;
+                color:#ffffff; text-decoration:none;">
+        {{ label }}
+      </a>
+    </td>
+  </tr>
+</table>

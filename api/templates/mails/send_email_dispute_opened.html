@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block preheader %}Un litige a été ouvert sur "{{ contract.title }}".{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 16px; font-size:20px; color:#111827;">Litige ouvert ⚠️</h1>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Bonjour {{ recipient.username }},
+</p>
+<p style="margin:0 0 12px; font-size:14px; color:#374151; line-height:1.6;">
+  Un litige a été ouvert sur le contrat <strong>{{ contract.title }}</strong>. L'équipe HaitiWorkPay
+  va examiner la situation.
+</p>
+{% include "mails/_button.html" with url=dispute_url label="Voir le litige" %}
+{% endblock %}

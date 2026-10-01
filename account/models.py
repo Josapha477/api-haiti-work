@@ -114,8 +114,16 @@ class FreelanceProfile(models.Model):
         decimal_places=2,
         blank=True
         )
+    completed_project = models.PositiveIntegerField(
+        default=0, 
+        blank=True
+        )
     is_active = models.BooleanField(
         default=True
+        )
+    reviews = models.PositiveIntegerField(
+        default=0, 
+        blank=True
         )
     country = models.CharField(
         max_length=30, 
@@ -226,3 +234,15 @@ class PortfolioItem(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class VerifycationCode(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="user_email_code")
+    code_hash = models.CharField(max_length=130)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    def __str__(self):
+        return f"Verification code by {self.user.username} role : {self.user.role}"
+
+
+
