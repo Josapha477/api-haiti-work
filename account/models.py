@@ -5,7 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from api.models.skills import Skill
 from django.conf import settings
 from api.models.category import Category
-
+from django.utils import timezone
 
 class CustomUser(AbstractUser):
     class Roles(models.TextChoices):
@@ -29,6 +29,7 @@ class CustomUser(AbstractUser):
         max_length=20, 
         choices=Roles.choices
         )
+    email_verified = models.BooleanField(default=False)
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
 
@@ -236,13 +237,42 @@ class PortfolioItem(models.Model):
         return self.title
 
 
-class VerifycationCode(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="user_email_code")
-    code_hash = models.CharField(max_length=130)
-    attempts = models.PositiveSmallIntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
+class BaseCode(models.Model):
+    code_hash = models.CharField(
+        max_length=130
+        )
+    attempts = models.PositiveSmallIntegerField(
+        default=0
+        )
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(
+        default=timezone.now
+        )
+    class Meta:
+        abstract = True
+
+
+class VerifycationCode(BaseCode):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        related_name="email_verification"
+        )
     def __str__(self):
         return f"Verification code by {self.user.username} role : {self.user.role}"
+
+
+
+class ForgotPasswordCode(BaseCode):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        related_name="password_reset_code"
+        )
+    reset_token_hash = models.CharField(max_length=200,blank=True, null=True)
+    def __str__(self):
+        return f"Forgot password code by {self.user.username} role : {self.user.role}"
+
 
 
 

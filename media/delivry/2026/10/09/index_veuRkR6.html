@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sécurité système</title>
+<style>
+  :root{
+    --red:#ff2a4d; --green:#39ff88; --cyan:#4de8ff;
+    --bg:#07080c; --panel:#0e1118; --grey:#8b93a3;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--cyan);
+    font-family:'Courier New',Courier,monospace;
+    display:flex; flex-direction:column; overflow:hidden;
+    user-select:none;
+  }
+
+  /* ---------- barre de statut factice ---------- */
+  #statusbar{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:6px 14px; font-size:.8rem; color:var(--grey);
+    border-bottom:1px solid #1b2130; background:#0a0d13;
+  }
+  #statusbar .batt{ color:var(--red); font-weight:bold; }
+
+  /* ---------- écran principal ---------- */
+  #app{
+    flex:1; display:flex; flex-direction:column;
+    padding:14px; gap:12px; max-width:560px; width:100%; margin:0 auto;
+  }
+  h1{
+    color:var(--red); font-size:1.05rem; letter-spacing:1px;
+    margin:4px 0 0; text-align:center; min-height:1.4em;
+  }
+  .sub{ text-align:center; color:var(--grey); font-size:.8rem; margin:0; }
+
+  .panel{
+    background:var(--panel); border:1px solid #1e2635; border-radius:10px;
+    padding:10px 12px;
+  }
+
+  .barwrap{
+    height:16px; background:#151a24; border-radius:8px; overflow:hidden;
+    border:1px solid #232c3d;
+  }
+  .bar{
+    height:100%; width:0%; border-radius:8px;
+    background:repeating-linear-gradient(45deg,var(--red),var(--red) 8px,#c0002a 8px,#c0002a 16px);
+    background-size:200% 100%; transition:width .35s linear;
+    animation:stripes 1s linear infinite;
+  }
+  .bar.green{
+    background:repeating-linear-gradient(45deg,#0fbf62,#0fbf62 8px,#0a8f4a 8px,#0a8f4a 16px);
+    background-size:200% 100%;
+  }
+  @keyframes stripes{ to{ background-position:32px 0; } }
+
+  .label{ font-size:.72rem; color:var(--grey); margin-bottom:4px; display:flex; justify-content:space-between; }
+
+  #terminal{
+    flex:1; overflow-y:auto; font-size:.8rem; line-height:1.45;
+    border-radius:10px; background:#05070b; border:1px solid #1a2233;
+    padding:10px 12px; min-height:180px;
+  }
+  #terminal p{ margin:2px 0; word-break:break-word; }
+  .ok{ color:var(--green); } .warn{ color:#ffc44d; } .bad{ color:var(--red); }
+  .dim{ color:var(--grey); }
+
+  /* ---------- bouton annuler piégé ---------- */
+  #cancelBtn{
+    position:fixed; z-index:30; padding:14px 22px; border:none; border-radius:10px;
+    background:var(--red); color:#fff; font-family:inherit; font-weight:bold; font-size:.95rem;
+    box-shadow:0 4px 18px rgba(255,42,77,.5); cursor:pointer;
+    transition:top .25s, left .25s;
+  }
+
+  /* ---------- compte à rebours plein écran ---------- */
+  #countdown{
+    position:fixed; inset:0; z-index:40; display:none; flex-direction:column;
+    align-items:center; justify-content:center; background:rgba(5,0,2,.92);
+    text-align:center; padding:20px;
+  }
+  #countdown .big{ font-size:5rem; color:var(--red); font-weight:bold; text-shadow:0 0 30px var(--red); }
+  #countdown p{ color:#ffd7de; font-size:1rem; max-width:320px; }
+
+  /* ---------- toasts système factices ---------- */
+  #toasts{ position:fixed; top:52px; left:0; right:0; z-index:50; display:flex;
+    flex-direction:column; align-items:center; gap:8px; pointer-events:none; }
+  .toast{
+    background:#1a1f2b; border:1px solid #39415a; color:#dfe6f3; font-size:.78rem;
+    padding:10px 14px; border-radius:10px; max-width:86%; box-shadow:0 6px 24px rgba(0,0,0,.6);
+    animation:drop .3s ease-out;
+  }
+  @keyframes drop{ from{ transform:translateY(-14px); opacity:0; } }
+
+  /* ---------- effets ---------- */
+  #flash{ position:fixed; inset:0; background:#fff; opacity:0; z-index:60; pointer-events:none; transition:opacity .1s; }
+  body.glitch #app{ animation:glitch .12s steps(2) infinite; }
+  @keyframes glitch{
+    0%{ transform:translate(0); filter:none; }
+    25%{ transform:translate(-6px,2px); filter:hue-rotate(90deg) saturate(3); }
+    50%{ transform:translate(5px,-3px); filter:invert(.15); }
+    75%{ transform:translate(-3px,1px); filter:contrast(2); }
+    100%{ transform:translate(4px,3px); }
+  }
+  body.flicker #app{ animation:flicker .15s infinite; }
+  @keyframes flicker{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+
+  /* ---------- révélation ---------- */
+  #reveal{
+    position:fixed; inset:0; z-index:100; display:none; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(circle at 50% 30%, #141b2e, #05070c 70%); padding:24px;
+  }
+  #reveal h1{ color:var(--green); font-size:2rem; text-shadow:0 0 24px rgba(57,255,136,.6); animation:pop .5s ease-out; }
+  #reveal p{ color:#e8edf7; font-size:1.05rem; max-width:340px; line-height:1.5; }
+  #reveal .small{ color:var(--grey); font-size:.8rem; margin-top:18px; }
+  @keyframes pop{ 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+  .fall{ position:fixed; top:-40px; z-index:101; font-size:1.6rem; animation:fall linear forwards; pointer-events:none; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="statusbar">
+  <span id="clock">--:--</span>
+  <span>⚠️ aucune sécurité</span>
+  <span>🔋 <span class="batt" id="batt">87%</span></span>
+</div>
+
+<main id="app">
+  <h1 id="title"></h1>
+  <p class="sub">Ne ferme pas cette page. Ne redémarre pas l'appareil.</p>
+
+  <div class="panel">
+    <div class="label"><span id="phase1Label">INTRUSION DU SYSTÈME</span><span id="pct1">0%</span></div>
+    <div class="barwrap"><div class="bar" id="bar1"></div></div>
+  </div>
+
+  <div id="terminal"></div>
+
+  <div class="panel" id="uploadPanel" style="display:none">
+    <div class="label"><span>EXFILTRATION VERS SERVEUR DISTANT</span><span id="pct2">0%</span></div>
+    <div class="barwrap"><div class="bar green" id="bar2"></div></div>
+  </div>
+</main>
+
+<div id="toasts"></div>
+<div id="flash"></div>
+
+<div id="countdown">
+  <p style="color:var(--red);font-weight:bold;letter-spacing:2px">RÉINITIALISATION D'USINE DANS</p>
+  <div class="big" id="countNum">10</div>
+  <p>Toutes les données seront effacées de manière irréversible. Toute action est journalisée.</p>
+</div>
+
+<button id="cancelBtn" style="display:none">⛔ ANNULER LA RÉINITIALISATION</button>
+
+<script>
+/* ================= PERSONNALISATION ================= */
+const SIGNATAIRE = "Ton pire cauchemar"; // ton prénom, pour la signature de la vengeance
+const DUREE_TOTALE = 225;               // secondes avant la révélation (~3 min 45)
+
+/* ================= OUTILS ================= */
+const $ = id => document.getElementById(id);
+const term = $('terminal');
+let audioCtx = null;
+
+function log(text, cls=''){
+  const p = document.createElement('p');
+  if (cls) p.className = cls;
+  p.innerHTML = '&gt; ' + text;
+  term.appendChild(p);
+  term.scrollTop = term.scrollHeight;
+}
+function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+function beep(freq=880, dur=.09, type='square', vol=.05){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+function toast(msg, ms=3800){
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(()=> t.remove(), ms);
+}
+function flash(ms=120){
+  $('flash').style.opacity = .9;
+  setTimeout(()=> $('flash').style.opacity = 0, ms);
+}
+function glitch(ms=1500){
+  document.body.classList.add('glitch');
+  setTimeout(()=> document.body.classList.remove('glitch'), ms);
+}
+function flicker(ms=1200){
+  document.body.classList.add('flicker');
+  setTimeout(()=> document.body.classList.remove('flicker'), ms);
+}
+function setBar(id, pctId, v){
+  $(id).style.width = v + '%';
+  $(pctId).textContent = Math.round(v) + '%';
+}
+
+/* ================= SCÉNARIO ================= */
+/* Tous les temps en secondes. */
+const E = []; // [temps, fonction]
+const at = (t, fn) => E.push([t, fn]);
+
+let bar1Target = 0, bar2Target = 0, bar2Speed = 0;
+let cancelClicks = 0, countdownLeft = 10, countdownRunning = false, revealed = false;
+
+/* --- Phase 1 : intrusion (0 → ~70s) --- */
+at(0.5, () => log('Initialisation du noyau d\'intrusion v9.3...', 'dim'));
+at(2.5, () => { log('Appareil : SM-G998B · Android 14 · sécurité : <b class="bad">AUCUNE</b>'); beep(220,.12); });
+at(5,   () => log('Pare-feu contourné en 0.42 s', 'ok'));
+at(8,   () => log('Connexion au serveur C&amp;C : 185.220.101.4 [OK]', 'ok'));
+at(11,  () => log('Tunnel chiffré AES-256 établi', 'ok'));
+at(14,  () => { bar1Target = 18; $('phase1Label').textContent = 'CONTournement des protections'; });
+at(17,  () => log('Scan des applications installées...'));
+at(21,  () => log('247 contacts copiés vers le serveur', 'warn'));
+at(25,  () => log('3 412 SMS synchronisés', 'warn'));
+at(29,  () => log('Accès à la galerie photo...', 'warn'));
+at(33,  () => log('export : selfie_mal_coiffe_07h12.jpg', 'dim'));
+at(36,  () => log('export : capture_conversation_patron.png', 'dim'));
+at(39,  () => log('export : ticket_restau_45_euros.jpg', 'dim'));
+at(43,  () => { bar1Target = 45; log('Lecture de l\'historique de navigation...', 'warn'); });
+at(47,  () => log('→ "pourquoi j\'ai mal au dos a 30 ans"', 'dim'));
+at(51,  () => log('→ "comment feigner une reunion au bureau"', 'dim'));
+at(55,  () => log('→ "combien de cafe par jour c est dangereux"', 'dim'));
+at(59,  () => log('⚠️ 3 applications bancaires détectées', 'bad'));
+at(63,  () => { log('Extraction des soldes...'); bar1Target = 68; });
+at(67,  () => log('Solde compte courant : 3,47 € — rien a voler, dommage', 'bad'));
+
+/* --- Phase 2 : exfiltration (~70 → ~140s) --- */
+at(72, () => {
+  $('uploadPanel').style.display = 'block';
+  bar1Target = 100; bar2Target = 4; bar2Speed = .8;
+  log('PHASE 2 : exfiltration des données vers serveur distant', 'warn');
+});
+at(78,  () => log('paquet #128 envoyé (2,1 Mo) [OK]', 'dim'));
+at(86,  () => log('paquet #304 envoyé (4,7 Mo) [OK]', 'dim'));
+at(92,  () => { glitch(1400); flicker(1400); beep(120,.2,'sawtooth'); log('⚠️ instabilité système détectée', 'bad'); });
+at(98,  () => toast('Système UI ne répond pas'));
+at(104, () => { bar2Speed = 1.1; log('Compression de l\'archive : 1,2 Go', 'warn'); });
+at(112, () => toast('Google Play Services s\'est arrêté'));
+at(118, () => log('paquet #512 envoyé (8,9 Mo) [OK]', 'dim'));
+at(126, () => log('envoi des recherches Google...', 'warn'));
+at(134, () => { bar2Target = 100; log('Archive finale transmise. Taille : 2,4 Go', 'ok'); });
+
+/* --- Phase 3 : verrouillage (~140 → ~195s) --- */
+at(140, () => log('PHASE 3 : verrouillage de l\'appareil', 'warn'));
+at(144, () => log('Nouveau code PIN défini par l\'attaquant : 000000', 'bad'));
+at(148, () => log('Bouton power désactivé', 'bad'));
+at(152, () => log('GPS activé en continu — position transmise toutes les 3 s', 'bad'));
+at(157, () => { log('Caméra frontale : accès obtenu', 'bad'); vibrate([150,80,150]); });
+at(161, () => { flash(180); log('📷 photo capturée à l\'instant. Qualité : surprenante.', 'bad'); beep(1400,.15); });
+at(166, () => log('Microphone : écoute active', 'bad'));
+at(171, () => log('Envoi d\'un e-mail à "direction@entreprise.fr"...', 'warn'));
+at(176, () => { showCancelButton(); log('⚠️ Pour éviter la réinitialisation, appuie sur ANNULER', 'warn'); });
+
+/* --- Phase 4 : compte à rebours (~195s → fin) --- */
+at(195, () => startCountdown());
+at(208, () => { if(countdownRunning){ countdownLeft = Math.max(countdownLeft, 6); log('RÉINITIALISATION IMMINENTE', 'bad'); } });
+at(222, () => finale());
+
+/* ================= MOTEUR ================= */
+const start = Date.now();
+const fired = new Set();
+
+setInterval(() => {
+  if (revealed) return;
+  const el = (Date.now() - start) / 1000;
+
+  // barre 1
+  const b1 = parseFloat($('bar1').style.width) || 0;
+  if (b1 < bar1Target) setBar('bar1','pct1', Math.min(bar1Target, b1 + .35));
+
+  // barre 2 (exfiltration)
+  const b2 = parseFloat($('bar2').style.width) || 0;
+  if (b2 < bar2Target) setBar('bar2','pct2', Math.min(bar2Target, b2 + bar2Speed));
+
+  // batterie qui s'écoule (stress supplémentaire)
+  const batt = Math.max(6, 87 - (el / DUREE_TOTALE) * 78);
+  $('batt').textContent = Math.round(batt) + '%';
+
+  // horloge réelle
+  const d = new Date();
+  $('clock').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+
+  // déclenchement des événements
+  E.forEach(([t, fn], i) => {
+    if (el >= t && !fired.has(i)) { fired.add(i); fn(); }
+  });
+}, 200);
+
+/* titre tapé machine à écrire */
+(function typeTitle(){
+  const txt = '⚠️ ALERTE : VOTRE TÉLÉPHONE EST PIRATÉ ⚠️';
+  let i = 0;
+  const iv = setInterval(() => {
+    $('title').textContent = txt.slice(0, ++i);
+    if (i >= txt.length) clearInterval(iv);
+  }, 45);
+})();
+
+/* ================= BOUTON ANNULER PIÉGÉ ================= */
+function showCancelButton(){
+  const btn = $('cancelBtn');
+  btn.style.display = 'block';
+  moveButton();
+}
+function moveButton(){
+  const btn = $('cancelBtn');
+  const w = window.innerWidth, h = window.innerHeight;
+  btn.style.left = (20 + Math.random() * (w - 240)) + 'px';
+  btn.style.top  = (120 + Math.random() * (h - 260)) + 'px';
+}
+$('cancelBtn').addEventListener('click', () => {
+  cancelClicks++;
+  vibrate([250,60,250]);
+  beep(160,.25,'sawtooth',.08);
+  flash(90);
+
+  if (cancelClicks === 1) log('Tentative d\'annulation... <b class="bad">REFUSÉE</b>', 'bad');
+  if (cancelClicks === 2){ log('Tentative d\'annulation... <b class="bad">REFUSÉE — IP journalisée</b>', 'bad'); countdownLeft = Math.max(3, countdownLeft - 3); }
+  if (cancelClicks >= 3){
+    $('cancelBtn').style.display = 'none';
+    log('TROP TARD. 😈', 'bad');
+    glitch(1200);
+  } else {
+    moveButton();
+  }
+});
+
+/* ================= COMPTE À REBOURS ================= */
+function startCountdown(){
+  countdownRunning = true;
+  $('cancelBtn').style.display = 'none';
+  $('countdown').style.display = 'flex';
+  vibrate([300,100,300,100,500]);
+
+  const iv = setInterval(() => {
+    if (!countdownRunning){ clearInterval(iv); return; }
+    $('countNum').textContent = countdownLeft;
+    beep(600,.08);
+    if (countdownLeft <= 3) flicker(500);
+    countdownLeft--;
+    if (countdownLeft < 0){
+      clearInterval(iv);
+      $('countNum').textContent = '💀';
+      $('countNum').style.fontSize = '3.5rem';
+      glitch(2500); vibrate(1000);
+      log('ERREUR FATALE — 0x0000DEAD', 'bad');
+    }
+  }, 2000);
+}
+
+</script>
+</body>
+</html>

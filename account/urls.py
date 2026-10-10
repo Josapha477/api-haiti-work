@@ -9,7 +9,13 @@ from .views import (
     ClientProfileView, 
     PortfolioItemView,
     ProfileClientPublicView,
-    ProfileFreelancePublicView
+    ProfileFreelancePublicView,
+    VerifyEmail,
+    ResendCodeEmailView,
+    ForgotPasswordView,
+    VerifyCodeForgotPasswordView,
+    ResetPasswordView,
+    ChangePasswordView
     )
 
 
@@ -24,5 +30,12 @@ urlpatterns = [
     path("freelance/portfolio/", PortfolioItemView.as_view(), name="list_portfolio"),
     path("freelance/portfolio/<int:pk>", PortfolioItemView.as_view(), name=""),
     path("freelance/<str:freelance_id>/profile/public/", ProfileFreelancePublicView.as_view()),
-    path("client/<str:client_id>/profile/public/", ProfileClientPublicView.as_view())
+    path("client/<str:client_id>/profile/public/", ProfileClientPublicView.as_view()),
+    path("verify/email/", VerifyEmail.as_view()),
+    path("check/status/verification/email/code/", VerifyEmail.as_view()),
+    path("resend/code/email/", ResendCodeEmailView.as_view()),
+    path("forgot/password/code/", ForgotPasswordView.as_view()),
+    path("forgot/password/verify/code/", VerifyCodeForgotPasswordView.as_view()),
+    path("forgot/password/reset/password/", ResetPasswordView.as_view()),
+    path("change/password/", ChangePasswordView.as_view())
 ]

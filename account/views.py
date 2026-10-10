@@ -1,22 +1,29 @@
-from amqp import NotFound
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import permissions, status
 from .serializers import (
-    ClientProfileSerializer, 
+    ChangePasswordSerializer,
+    ClientProfileSerializer,
+    ForgotPasswordSerializer, 
     FreelanceProfileSerializer, 
     PortfolioItemSerializer,
     ProfilePublicClientSerializer,
     ProfilePublicFreenlanceSerializer, 
-    RegisterSerializer, 
-    UserSerializer, 
+    RegisterSerializer,
+    ResetPasswordSerializer, 
+    UserSerializer,
+    VerificationForgotPasswordCodeSerializer, 
     get_token_refresh
     )
 from rest_framework_simplejwt.views import TokenObtainPairView
-from .models import ClientProfile, CustomUser, FreelanceProfile, PortfolioItem, VerifycationCode
+from .models import ClientProfile, CustomUser, FreelanceProfile, PortfolioItem, VerifycationCode, ForgotPasswordCode
 from .serializers import CustomTokenObtainPairSerializer
-from .services.utils import check_code
+from .services.utils import check_code, check_reset_token, generate_code, generate_token, set_code, is_expired, check_max_tentative
+from django.utils import timezone
+from .tasks import resend_email_code_verification, send_code_forgot_password
+from django.db import transaction
+from django.contrib.auth.hashers import make_password, check_password
 
 
 
@@ -37,11 +44,8 @@ class RegisterView(APIView):
         )
 
 
-
-
 class LoginView(TokenObtainPairView):
       serializer_class = CustomTokenObtainPairSerializer
-
 
 
 class ClientProfileView(APIView):
@@ -65,7 +69,6 @@ class ClientProfileView(APIView):
         )
 
     
-
 class FreelanceProfileView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     
@@ -148,7 +151,6 @@ class ProfileFreelancePublicView(APIView):
         return Response(ProfilePublicFreenlanceSerializer(profile, context={"request": request}).data, status=status.HTTP_200_OK)
     
 
-
 class ProfileClientPublicView(APIView):
    permission_classes = [permissions.IsAuthenticated]
 
@@ -158,27 +160,215 @@ class ProfileClientPublicView(APIView):
            profile, context={"request": request}).data, status=status.HTTP_200_OK)
    
 
-
 class VerifyEmail(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    msg_status = {
+        "invalide": "Code verification incorrect", 
+        "expiration": "Code expirer", 
+        "max_tentatives": "Trop de tentatives",
+        "email_verified": "Votre email verifier avec success."
+        }
+    verification_code_status = {
+        
+    }
+    def post(self, request):
+        user = request.user
+        if request.user.email_verified:
+            return Response({"message": "Cette email est deja verifie"}, status=status.HTTP_200_OK)
+        code = request.data.get("code")
+        if not code:
+            return Response({"error": "code manquant dans la requete"}, status=status.HTTP_400_BAD_REQUEST)
+        if not code.isdigit() or len(code) != 6:
+            return Response({"error": "Le code doit contenir 6 chiffres"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        obj = get_object_or_404(
+            VerifycationCode, 
+            user=user
+        )
+        is_valide, status_verified = check_code(
+            code, 
+            obj.code_hash,
+            obj.created_at, 
+            obj.attempts
+            )
+        if is_valide:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+            obj.used_at = timezone.now()
+            obj.save(update_fields=["used_at"])
+            return Response({"message": self.msg_status[status_verified]}, status=status.HTTP_200_OK)
+        obj.attempts += 1
+        obj.save(update_fields=["attempts"])
+        return Response(
+                {
+                "error": self.msg_status[status_verified],
+                "error_status": status_verified
+              }, 
+              status=status.HTTP_400_BAD_REQUEST
+              )
+    
+    def get(self, request):
+        user = request.user
+        if user.email_verified:
+            return Response({"email_verified": True}, status=status.HTTP_200_OK)
+        try:
+            verification_code = VerifycationCode.objects.get(user=user)
+        except VerifycationCode.DoesNotExist:
+            return Response({
+                "code_exists": False,
+                "can_resend": None,
+                "max_tentative": None,
+            }, status=status.HTTP_200_OK
+            )
+        else:
+            return Response({
+                "can_resend": True if is_expired(verification_code.created_at) else False,
+                "code_expired": True if is_expired(verification_code.created_at) else False,
+                "max_tentative": True if check_max_tentative(verification_code.attempts) else False
+            }, status=status.HTTP_200_OK
+            )
+        
+
+class ResendCodeEmailView(APIView):
+    
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        if request.user.is_active:
+        user = request.user
+        if request.user.email_verified:
             return Response({"message": "Cette email est deja verifie"}, status=status.HTTP_200_OK)
-        code = request.data.get("code", None)
-        if not code:
-            return Response({"error": "code manquant dans la requete"}, status=status.HTTP_400_BAD_REQUEST)
-        obj = get_object_or_404(VerifycationCode, user=request.user)
-        code_hash = obj.code_hash
-        created_at = obj.created_at
-        attempts = obj.attempts
-        is_valide, error = check_code(code, code_hash, created_at, attempts)
-        if is_valide:
-            user = request.user
-            user.is_active = True
-            user.save()
-            return Response({"message": "Votre Email verifier avec success"}, status=status.HTTP_200_OK)
-        return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
+        code = generate_code()
+        code_hash = set_code(code)
+        VerifycationCode.objects.update_or_create(
+                user=user,
+                defaults={
+                    "code_hash": code_hash,
+                    "attempts": 0,
+                    "used_at": None,
+                    "created_at": timezone.now(),
+                }
+        )
+        resend_email_code_verification.delay(user.pk, code) # type: ignore
+        return Response({"message": "Code envoyer vers ton gmail"}, status=status.HTTP_200_OK)
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].lower()  # type: ignore
+
+        user = CustomUser.objects.filter(email__iexact=email).first()
+        if user:
+            code = generate_code()
+            code_hash = set_code(code)
+            ForgotPasswordCode.objects.update_or_create(
+                user=user,
+                defaults={
+                    "code_hash": code_hash,
+                    "attempts": 0,
+                    "used_at": None,
+                    "reset_token_hash": None,
+                    "created_at": timezone.now(),
+                }
+            )
+            send_code_forgot_password.delay(user.pk, code) # type: ignore
+        return Response({"message": "Si un compte existe, un code a été envoyé."}, status=status.HTTP_200_OK)
+    
+
+class VerifyCodeForgotPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = VerificationForgotPasswordCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].lower() # type: ignore
+        code = serializer.validated_data["code"] # type: ignore
         
+        user = CustomUser.objects.filter(email__iexact=email).first()
+        if not user:
+            return Response({"error": "code invalide ou code expirer"}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            obj = get_object_or_404(
+            ForgotPasswordCode, 
+            user=user
+        )
+            is_valide, status_verified = check_code(
+            code, 
+            obj.code_hash,
+            obj.created_at, 
+            obj.attempts
+            )
+            if is_valide:
+                raw_token = generate_token()
+                token_hash = set_code(raw_token)
+                obj.reset_token_hash = token_hash
+                obj.save(update_fields=["reset_token_hash"])
+                return Response(
+                    {"message": "code otp valide", 
+                    "reset_token": raw_token
+                    }, 
+                    status=status.HTTP_200_OK
+                    )
             
+            obj.attempts += 1
+            obj.save(update_fields=["attempts"])
+            return Response(
+                {
+                "error": "Code invalide ou code expirer"
+              }, 
+              status=status.HTTP_400_BAD_REQUEST
+              ) 
+ 
+
+class ResetPasswordView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"] # type: ignore
+        reset_token = serializer.validated_data["reset_token"] # type: ignore
+        password = serializer.validated_data["password"] # type: ignore
+        
+        user = CustomUser.objects.filter(email__iexact=email).first()
+        if not user:
+            return Response({"error": "Token invalide ou expirer"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        obj = get_object_or_404(ForgotPasswordCode, user=user)
+        if check_reset_token(reset_token, obj.reset_token_hash): # type: ignore
+            obj.used_at = timezone.now()
+            obj.save(update_fields=["used_at"])
+            user.password = make_password(password)
+            user.save(update_fields=["password"])
+            return Response({"message": "Mot de passe reinitialise"}, status=status.HTTP_200_OK)
+        
+        return Response({"error": "Token invalide ou expirer"}, status=status.HTTP_400_BAD_REQUEST)
+
+    def check_state_object_code(self, obj:ForgotPasswordCode) -> bool:
+        if obj.created_at or obj.attempts or obj.used_at:
+            pass
+        return True
+
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def put(self, request):
+        user = request.user
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        current_password = serializer.validated_data["current_password"]  # type: ignore
+        new_password = serializer.validated_data["new_password"]  # type: ignore
+        if check_password(current_password, user.password):
+            user.password = make_password(new_password)
+            user.save(update_fields=["password"])
+            return Response({"message": "Action reussir."}, status=status.HTTP_200_OK)
+        return Response({"error": "Ancien mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        
+
 

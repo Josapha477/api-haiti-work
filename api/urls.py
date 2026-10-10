@@ -32,14 +32,9 @@ contract_urls = [
 
 
 delivery_urls = [
-    path("contract/<int:contract_id>/delivry/create/", delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/update/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/delete/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/get/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>delivry/get/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/accepted/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/rejected/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
-    path("contract/<int:contract_id>/delivry/revision/requested/<int:delivry_id>/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivery/create/", delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivery/update/",  delivry.DeliveryView.as_view()),
+    path("contract/<int:contract_id>/delivery/get/",  delivry.DeliveryView.as_view()),
 ]
 
 

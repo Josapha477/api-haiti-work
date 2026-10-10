@@ -6,10 +6,11 @@ from django.conf import settings
 
 class Delivry(models.Model):
     class Status(models.TextChoices):
+        DRAFT = "draft", "Brouillon"
         PENDING = "pending", "En cours"
         APPROVED = "approved", "Approuver"
         REJECTED = "rejected", "Rejeter"
-        REVISION_REQUESTED = "revision requested", "Demande de revision"
+        REVISION_REQUESTED = "revision_requested", "Demande de revision"
 
     project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="delivery"
