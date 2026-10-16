@@ -1,13 +1,11 @@
 from rest_framework import serializers
 from account.serializers import UserSerializer
 from api.models.litiges import Litiges, PieceJointe, MessageLitige
-from api.serializers.contract import ContractSerializer
 
 
 
 class Litigeserializer(serializers.ModelSerializer):
     opened_by = UserSerializer(read_only=True)
-    contract = ContractSerializer(read_only=True)
     class Meta:
         model = Litiges
         fields = (

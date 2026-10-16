@@ -41,13 +41,13 @@ class ReviewView(views.APIView):
     
         
 
-    def get(self, request, pk=None):
-        if pk is not None:
-            review = get_object_or_404(Review, recipient=request.user, pk=pk)
+    def get(self, request, review_id=None):
+        if review_id is not None:
+            review = get_object_or_404(Review, recipient=request.user, pk=review_id)
             return response.Response(
                ReviewSerializer(review).data,
                 status=status.HTTP_200_OK
             )
-        reviews = Review.objects.filter(recipient=request.user)
+        reviews = Review.objects.filter(recipient=request.user).select_related("recipient", "author")
         return response.Response(ReviewSerializer(reviews, many=True).data, status=status.HTTP_200_OK) 
         

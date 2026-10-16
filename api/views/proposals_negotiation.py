@@ -14,7 +14,6 @@ class ProposalsNegotiationView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
     LIMITE_NEGOTIATION = 6
    
-
     def can_user_create_negociation(self, user, obj_proposals):
         is_freelance = user.role == CustomUser.Roles.FREELANCE
         limit_is_busy = None

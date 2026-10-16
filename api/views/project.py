@@ -7,7 +7,7 @@ from api.models.proposals import Proposals
 from api.serializers.project import ProjectSerializer
 from api.serializers.proposals import ProposalSerializer
 from api.permissions.permission_actions import PermissionAction
-
+from api.tasks import create_notification_after_creation_project_task
 
 
 
@@ -22,7 +22,7 @@ class MyProjectView(APIView):
             projects = Project.objects.filter(client=request.user)
         return response.Response(
                 ProjectSerializer(projects, many=True if not project_id else False).data,
-                status=status.HTTP_200_OK
+                status=status.HTTP_200_OK,
         )
 
 
@@ -35,6 +35,7 @@ class MyProjectView(APIView):
         serializer = ProjectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         project = serializer.save(client=request.user)
+        create_notification_after_creation_project_task.delay(project.pk) # type: ignore
         return response.Response(ProjectSerializer(project).data, status=status.HTTP_201_CREATED)
     
 

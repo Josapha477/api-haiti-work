@@ -39,9 +39,10 @@ delivery_urls = [
 
 
 litiges_urls = [
-    path("contract/<int:contract_id>/litiges/create/", litiges.LitigeView.as_view()), # l'id du contract 
+    path("contract/<int:contract_id>/litige/create/", litiges.LitigeView.as_view()), # l'id du contract 
     path("contract/<int:contract_id>/litiges/update/<int:delivry_id>/", litiges.LitigeView.as_view()), # l'id du litige
     path("contract/<int:contract_id>/litiges/delete/<int:delivry_id>/", litiges.LitigeView.as_view()), # l'id du litige
+    path("contract/<int:contract_id>/litige/get/", litiges.LitigeView.as_view())
 ]
 
 
@@ -54,7 +55,7 @@ message_urls = [
 
 notifications_urls = [
     path("notifications/get/", notifications.NotificationView.as_view()),
-    path("notifications/get/<int:notification_id>/", notifications.NotificationView.as_view())
+    path("notification/<int:notification_id>/get/", notifications.NotificationView.as_view())
 ]
 
 

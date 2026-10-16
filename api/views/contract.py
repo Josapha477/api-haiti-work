@@ -63,7 +63,7 @@ class ContractView(views.APIView):
             contract = Contract.objects.filter(freelance=request.user)
         else:
             contract = Contract.objects.filter(client=request.user)
-        return response.Response(ContractSerializer(contract, many=True if contract_id == None else False).data, status=status.HTTP_200_OK)
+        return response.Response(ContractSerializer(contract, many=True if contract_id is None else False).data, status=status.HTTP_200_OK)
 
 
 

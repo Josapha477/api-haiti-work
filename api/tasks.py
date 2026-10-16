@@ -2,6 +2,9 @@ from celery import shared_task
 from api.models.project import Project
 from api.models.proposals import Proposals
 from api.models.proposals_negociation import ProposalsNegotiation
+from api.models.notifications import Notifications
+
+
 
 
 @shared_task
@@ -68,3 +71,18 @@ def send_mail_after_creation_contract():
     pass
 
 """ TASK FOR PROJECT AFTER CREATION """
+
+
+@shared_task
+def create_notification_after_creation_project_task(project_id):
+    project = Project.objects.get(pk=project_id)
+    if not project:
+        return {"success": False}
+    
+    notif = Notifications.objects.create(
+        user=project.client,
+        title=project.title,
+        content=f"Votre projet {project.title} est desormais public tout les freelances peuvent postuler dessus. Anlyser les freelance et choisi le meilleur pour votre projet <Link to='/my-projects/{project.pk}'>Voir plus</Link. ",
+        link=f"/my-projects/{project.pk}",
+    )
+    return {"success": True}
