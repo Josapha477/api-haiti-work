@@ -5,7 +5,7 @@ from api.models.project import Project
 from api.models.proposals_negociation import ProposalsNegotiation
 from api.serializers.proposals_negotiation import ProposalsNegotiationSerializer
 from api.models.proposals import Proposals
-
+from api.tasks import create_notification_after_send_negotiation_for_proposals_task
 
 
 
@@ -16,8 +16,6 @@ class ProposalsNegotiationView(views.APIView):
    
     def can_user_create_negociation(self, user, obj_proposals):
         is_freelance = user.role == CustomUser.Roles.FREELANCE
-        limit_is_busy = None
-        my_turn = None
         negociation = ProposalsNegotiation.objects.filter(
             project=obj_proposals.project,
             proposals=obj_proposals,
@@ -52,13 +50,13 @@ class ProposalsNegotiationView(views.APIView):
 
         if not self.can_user_create_negociation(request.user, proposals):
             return response.Response(
-                {"detail": "Attend votre tour"}, 
+                {"detail": "impossible de negocier."}, 
                 status=status.HTTP_401_UNAUTHORIZED
             )
         
         if proposals.project.status != Project.Status.OPEN:
             return response.Response({
-                "detail": "impossible de negocier sur ce project"}, 
+                "detail": "impossible de negocier sur ce project."}, 
                 status=status.HTTP_401_UNAUTHORIZED
             )
         
@@ -71,6 +69,12 @@ class ProposalsNegotiationView(views.APIView):
             client=proposals.client if is_freelance else request.user,
             sender=request.user,
         )
+        recipient = None
+        if proposals_negotiation.sender != proposals_negotiation.client: # type: ignore
+            recipient = proposals_negotiation.client # type: ignore
+        else:
+            recipient = proposals_negotiation.freelance # type: ignore
+        create_notification_after_send_negotiation_for_proposals_task.delay(negotiation_id=proposals_negotiation.pk, sender_id=request.user.pk, recipient_id=recipient.pk) # type: ignore
         return response.Response(
             ProposalsNegotiationSerializer(proposals_negotiation).data, 
             status=status.HTTP_201_CREATED
@@ -115,7 +119,7 @@ class ProposalsNegotiationView(views.APIView):
         )
             
         return response.Response(
-            ProposalsNegotiationSerializer(negociation, many=True).data,
+            ProposalsNegotiationSerializer(negociation, many=True if proposals_negociation_id is None else False).data,
             status=status.HTTP_200_OK,
         )
     
@@ -137,7 +141,11 @@ class ProposalsNegotiationView(views.APIView):
                 proposals_id=proposals_id, 
                 pk=proposals_negociation_id
             )
-
+        if negociation.status != ProposalsNegotiation.Status.PENDING:
+            return response.Response(
+                {"detail": "Impossible de modifier cette negociation."}, 
+                status=status.HTTP_409_CONFLICT
+                )
         serializer = ProposalsNegotiationSerializer(
             negociation, 
             data=request.data, 
@@ -168,6 +176,11 @@ class ProposalsNegotiationView(views.APIView):
                 proposals_id=proposals_id, 
                 pk=proposals_negociation_id
             )
+        if negociation.status != ProposalsNegotiation.Status.PENDING:
+            return response.Response(
+                {"detail": "Impossible de supprimer cette negociation."}, 
+                status=status.HTTP_409_CONFLICT
+                )
         negociation.delete()
         return response.Response(
             {"message": f"{negociation.message[:20]}"},

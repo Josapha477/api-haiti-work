@@ -40,12 +40,15 @@ class MessageView(APIView):
     
 
     def get(self, request, contract_id):
-        reset_queries()
+        is_freelance = request.user.role == CustomUser.Roles.FREELANCE
+        if is_freelance:
+            contract =get_object_or_404(Contract, pk=contract_id, freelance=request.user)
+        else:
+            contract = get_object_or_404(Contract, pk=contract_id, client=request.user)
         messages = Message.objects.filter(
             Q(sender=request.user) | Q(recipient=request.user),
-            contract_id=contract_id,
+            contract_id=contract,
             ).order_by("created_at")
         serializer = MessageSerializer(messages, many=True).data
         mark_contract_message_as_read(request.user, contract_id)
-        print(len(connection.queries))
         return response.Response(serializer, status=status.HTTP_200_OK)

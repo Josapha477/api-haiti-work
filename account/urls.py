@@ -10,13 +10,12 @@ from .views import (
     PortfolioItemView,
     ProfileClientPublicView,
     ProfileFreelancePublicView,
-    VerifyEmail,
-    ResendCodeEmailView,
     ForgotPasswordView,
     VerifyCodeForgotPasswordView,
     ResetPasswordView,
     ChangePasswordView
     )
+from .verifymail import ResendCodeEmailView, VerifyCodeEmail, VerifycodeStatus
 
 
 urlpatterns = [
@@ -31,8 +30,8 @@ urlpatterns = [
     path("freelance/portfolio/<int:pk>", PortfolioItemView.as_view(), name=""),
     path("freelance/<str:freelance_id>/profile/public/", ProfileFreelancePublicView.as_view()),
     path("client/<str:client_id>/profile/public/", ProfileClientPublicView.as_view()),
-    path("verify/email/", VerifyEmail.as_view()),
-    path("check/status/verification/email/code/", VerifyEmail.as_view()),
+    path("verify/email/", VerifyCodeEmail.as_view()),
+    path("check/status/verification/email/code/", VerifycodeStatus.as_view()),
     path("resend/code/email/", ResendCodeEmailView.as_view()),
     path("forgot/password/code/", ForgotPasswordView.as_view()),
     path("forgot/password/verify/code/", VerifyCodeForgotPasswordView.as_view()),

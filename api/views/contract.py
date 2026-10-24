@@ -2,6 +2,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework import views, status, permissions, response
 from account.models import CustomUser
 from api.models.contract import Contract
+from api.models.project import Project
 from api.models.proposals_negociation import ProposalsNegotiation
 from api.models.proposals import Proposals
 from django.shortcuts import get_object_or_404
@@ -9,7 +10,6 @@ from api.serializers.contract import ContractSerializer
 from api.permissions.permission_actions import PermissionAction
 from api.services.contract import get_proposals_items, type_is_proposals, user_can_create_contract
 from django.db import transaction
-from api.tasks import perform_update_status_after_creation_contract
 
 
 class ContractView(views.APIView):
@@ -27,7 +27,7 @@ class ContractView(views.APIView):
             proposal = get_proposals_items(request, project_id, proposals_id, self.CLASS_MAP)
             
             if not user_can_create_contract(request, proposal, is_proposal):
-                return NotFound("Message d'erreur a ajouter ")
+                return NotFound("Message d'erreur a ajouter")
             if is_proposal:
                 proposals_items_id = proposals_id
             else:
@@ -41,16 +41,38 @@ class ContractView(views.APIView):
                 description=proposal.project.description,
                 deadline=proposal.deadline,
             )
+            self.perform_update_status_after_creation_contract(project_id, proposals_items_id, is_proposal)
             transaction.on_commit(
-                lambda: perform_update_status_after_creation_contract.delay( # type: ignore
-                    contract.pk, 
-                    project_id, 
-                    proposals_items_id,
-                    is_proposal
-                    ) 
-                ) 
-        return response.Response(ContractSerializer(contract).data, status=status.HTTP_201_CREATED)
+                lambda: print("send all gmail and create notification.")
+                )
+            return response.Response(ContractSerializer(contract).data, status=status.HTTP_201_CREATED)
 
+
+
+    def perform_update_status_after_creation_contract(self, project_id, proposals_items_id:int, is_proposal:bool=False):
+        self.update_project_status_after_creation_contract_task(project_id)
+        self.update_status_propopals_after_creation_contract_task(project_id, proposals_items_id)
+        if not is_proposal:
+            self.update_status_proposals_negotiation_after_creation_contract_task(project_id, proposals_items_id)
+        return {"success": True}
+
+    
+    def update_status_propopals_after_creation_contract_task(self, project_id, proposals_id) -> list:
+        proposals_rejeted = Proposals.objects.filter(project=project_id).exclude(pk=proposals_id).update(status=Proposals.Status.REJECTED)
+        proposals_accepted = Proposals.objects.filter(project_id=project_id, pk=proposals_id).update(status=Proposals.Status.ACCEPTED)
+        return [proposals_rejeted, proposals_accepted]
+    
+
+    def update_status_proposals_negotiation_after_creation_contract_task(self, project_id, proposals_id):
+        negotiation_rejected = ProposalsNegotiation.objects.filter(project_id=project_id).exclude(proposals_id=proposals_id).update(status=ProposalsNegotiation.Status.REJECTED)
+        negotiation_accepted = ProposalsNegotiation.objects.filter(project_id=project_id, proposals_id=proposals_id).update(status=ProposalsNegotiation.Status.ACCEPTED)
+        return negotiation_rejected, negotiation_accepted
+
+
+    def update_project_status_after_creation_contract_task(self, project_id):
+        project_updated = Project.objects.filter(pk=project_id).update(status=Project.Status.IN_PROGRESS)
+        return project_updated
+    
     
     def get(self, request, contract_id=None):
         is_freelance = request.user.role == CustomUser.Roles.FREELANCE

@@ -39,12 +39,11 @@ def send_mail_after_creation_contract(user, contract):
         subject=subject,
         text_message=text_message,
         html_message=html_message,
-        to=[contract.freelance.email, contract.client.email],
+        to=[user.email],
     )
 
 
 def send_mail_proposal_received(project, proposal):
-    """À envoyer quand un freelance postule sur un projet (destinataire : le client)."""
     proposal_url = f"{BASE_URL}/projects/{project.id}/proposals/{proposal.id}/"
     subject = f"Nouvelle proposition sur \"{project.title}\""
     html_message = render_to_string(
@@ -71,7 +70,6 @@ def send_mail_proposal_received(project, proposal):
 
 
 def send_mail_proposal_accepted(project, freelance, client):
-    """À envoyer quand une proposition est acceptée (destinataire : le freelance)."""
     project_url = f"{BASE_URL}/freelance/proposals/"
     subject = f"Ta proposition sur \"{project.title}\" a été acceptée"
     html_message = render_to_string(
@@ -92,7 +90,6 @@ def send_mail_proposal_accepted(project, freelance, client):
 
 
 def send_mail_negotiation_update(recipient, sender, project, negotiation):
-    """À envoyer à chaque nouvelle offre dans une négociation (destinataire : l'autre partie)."""
     negotiation_url = (
         f"{BASE_URL}/project/{project.id}/proposals/{negotiation.proposals_id}/negotiate/"
     )
@@ -121,7 +118,6 @@ def send_mail_negotiation_update(recipient, sender, project, negotiation):
 
 
 def send_mail_payment_confirmed(contract):
-    """À envoyer quand le client paie (destinataire : le freelance)."""
     contract_url = f"{BASE_URL}/contracts/{contract.id}/"
     subject = f"Paiement confirmé pour \"{contract.title}\""
     html_message = render_to_string(
@@ -142,7 +138,6 @@ def send_mail_payment_confirmed(contract):
 
 
 def send_mail_delivery_submitted(contract):
-    """À envoyer quand le freelance soumet une livraison (destinataire : le client)."""
     delivery_url = f"{BASE_URL}/contracts/{contract.id}/delivery/"
     subject = f"Nouvelle livraison pour \"{contract.title}\""
     html_message = render_to_string(
@@ -163,7 +158,6 @@ def send_mail_delivery_submitted(contract):
 
 
 def send_mail_dispute_opened(contract):
-    """À envoyer aux deux parties quand un litige est ouvert."""
     dispute_url = f"{BASE_URL}/disputes/"
     subject = f"Litige ouvert sur \"{contract.title}\""
     for recipient in (contract.client, contract.freelance):

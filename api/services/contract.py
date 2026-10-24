@@ -17,6 +17,8 @@ def user_can_create_contract(request, proposal:ProposalsNegotiation | Proposals,
         return False
     if is_freelance and is_proposal:
         return False
+    if not is_proposal and proposal.sender == request.user: # type: ignore
+        return False
     return True
 
 

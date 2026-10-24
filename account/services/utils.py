@@ -4,7 +4,7 @@ from django.contrib.auth.hashers import make_password, check_password
 from django.core.mail import send_mail
 import secrets
 
-EXPERATION_MINUTES = 60
+EXPERATION_MINUTES = 15
 MAX_ATTEMPTS = 10
 
 
@@ -40,12 +40,12 @@ def set_code(raw_code):
 
 def check_code(raw_code, code_hash, created_at, attempts):
     if is_expired(created_at):
-        return False, "expiration"
+        return False, "code expirer, reessayer."
     if check_max_tentative(attempts):
-        return False, "max_tentatives"
+        return False, "Trop de tentatives, reessayer."
     if check_password(raw_code, code_hash):
-        return True, "email_verified"
-    return False, "invalide"
+        return True, "Email Verifier avec success."
+    return False, "Code invalide."
     
 
 def is_expired(created_at):

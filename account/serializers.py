@@ -225,3 +225,12 @@ class ChangePasswordSerializer(serializers.Serializer):
             raise serializers.ValidationError("Les mots de passe ne correspond pas.")
         validate_password(attrs["new_password"])
         return attrs
+
+
+class VerifyEmailCodeSerializer(serializers.Serializer):
+    code = serializers.CharField()
+
+    def validate(self, attrs):
+        if not attrs["code"].isdigit() or len(attrs["code"]) != 6:
+            raise serializers.ValidationError({"code": "Envoyer un code valide."})
+        return attrs

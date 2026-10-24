@@ -1,0 +1,600 @@
+[1mdiff --git a/account/serializers.py b/account/serializers.py[m
+[1mindex ab61205..b46ee8c 100644[m
+[1m--- a/account/serializers.py[m
+[1m+++ b/account/serializers.py[m
+[36m@@ -224,4 +224,13 @@[m [mclass ChangePasswordSerializer(serializers.Serializer):[m
+         if attrs["new_password"] != attrs["new_confirm_password"]:[m
+             raise serializers.ValidationError("Les mots de passe ne correspond pas.")[m
+         validate_password(attrs["new_password"])[m
+[32m+[m[32m        return attrs[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass VerifyEmailCodeSerializer(serializers.Serializer):[m
+[32m+[m[32m    code = serializers.CharField()[m
+[32m+[m
+[32m+[m[32m    def validate(self, attrs):[m
+[32m+[m[32m        if not attrs["code"].isdigit() or len(attrs["code"]) != 6:[m
+[32m+[m[32m            raise serializers.ValidationError({"code": "Envoyer un code valide."})[m
+         return attrs[m
+\ No newline at end of file[m
+[1mdiff --git a/account/services/utils.py b/account/services/utils.py[m
+[1mindex a0f1a2b..5f01af9 100644[m
+[1m--- a/account/services/utils.py[m
+[1m+++ b/account/services/utils.py[m
+[36m@@ -4,7 +4,7 @@[m [mfrom django.contrib.auth.hashers import make_password, check_password[m
+ from django.core.mail import send_mail[m
+ import secrets[m
+ [m
+[31m-EXPERATION_MINUTES = 60[m
+[32m+[m[32mEXPERATION_MINUTES = 15[m
+ MAX_ATTEMPTS = 10[m
+ [m
+ [m
+[36m@@ -40,12 +40,12 @@[m [mdef set_code(raw_code):[m
+ [m
+ def check_code(raw_code, code_hash, created_at, attempts):[m
+     if is_expired(created_at):[m
+[31m-        return False, "expiration"[m
+[32m+[m[32m        return False, "code expirer, reessayer."[m
+     if check_max_tentative(attempts):[m
+[31m-        return False, "max_tentatives"[m
+[32m+[m[32m        return False, "Trop de tentatives, reessayer."[m
+     if check_password(raw_code, code_hash):[m
+[31m-        return True, "email_verified"[m
+[31m-    return False, "invalide"[m
+[32m+[m[32m        return True, "Email Verifier avec success."[m
+[32m+[m[32m    return False, "Code invalide."[m
+     [m
+ [m
+ def is_expired(created_at):[m
+[1mdiff --git a/account/urls.py b/account/urls.py[m
+[1mindex 43d3bb9..5d876b1 100644[m
+[1m--- a/account/urls.py[m
+[1m+++ b/account/urls.py[m
+[36m@@ -10,13 +10,12 @@[m [mfrom .views import ([m
+     PortfolioItemView,[m
+     ProfileClientPublicView,[m
+     ProfileFreelancePublicView,[m
+[31m-    VerifyEmail,[m
+[31m-    ResendCodeEmailView,[m
+     ForgotPasswordView,[m
+     VerifyCodeForgotPasswordView,[m
+     ResetPasswordView,[m
+     ChangePasswordView[m
+     )[m
+[32m+[m[32mfrom .verifymail import ResendCodeEmailView, VerifyCodeEmail, VerifycodeStatus[m
+ [m
+ [m
+ urlpatterns = [[m
+[36m@@ -31,8 +30,8 @@[m [murlpatterns = [[m
+     path("freelance/portfolio/<int:pk>", PortfolioItemView.as_view(), name=""),[m
+     path("freelance/<str:freelance_id>/profile/public/", ProfileFreelancePublicView.as_view()),[m
+     path("client/<str:client_id>/profile/public/", ProfileClientPublicView.as_view()),[m
+[31m-    path("verify/email/", VerifyEmail.as_view()),[m
+[31m-    path("check/status/verification/email/code/", VerifyEmail.as_view()),[m
+[32m+[m[32m    path("verify/email/", VerifyCodeEmail.as_view()),[m
+[32m+[m[32m    path("check/status/verification/email/code/", VerifycodeStatus.as_view()),[m
+     path("resend/code/email/", ResendCodeEmailView.as_view()),[m
+     path("forgot/password/code/", ForgotPasswordView.as_view()),[m
+     path("forgot/password/verify/code/", VerifyCodeForgotPasswordView.as_view()),[m
+[1mdiff --git a/api/services/contract.py b/api/services/contract.py[m
+[1mindex fab18a9..2c92ccb 100644[m
+[1m--- a/api/services/contract.py[m
+[1m+++ b/api/services/contract.py[m
+[36m@@ -17,6 +17,8 @@[m [mdef user_can_create_contract(request, proposal:ProposalsNegotiation | Proposals,[m
+         return False[m
+     if is_freelance and is_proposal:[m
+         return False[m
+[32m+[m[32m    if not is_proposal and proposal.sender == request.user: # type: ignore[m
+[32m+[m[32m        return False[m
+     return True[m
+ [m
+ [m
+[1mdiff --git a/api/services/send_email.py b/api/services/send_email.py[m
+[1mindex aea0a39..6acb8e7 100755[m
+[1m--- a/api/services/send_email.py[m
+[1m+++ b/api/services/send_email.py[m
+[36m@@ -39,12 +39,11 @@[m [mdef send_mail_after_creation_contract(user, contract):[m
+         subject=subject,[m
+         text_message=text_message,[m
+         html_message=html_message,[m
+[31m-        to=[contract.freelance.email, contract.client.email],[m
+[32m+[m[32m        to=[user.email],[m
+     )[m
+ [m
+ [m
+ def send_mail_proposal_received(project, proposal):[m
+[31m-    """À envoyer quand un freelance postule sur un projet (destinataire : le client)."""[m
+     proposal_url = f"{BASE_URL}/projects/{project.id}/proposals/{proposal.id}/"[m
+     subject = f"Nouvelle proposition sur \"{project.title}\""[m
+     html_message = render_to_string([m
+[36m@@ -71,7 +70,6 @@[m [mdef send_mail_proposal_received(project, proposal):[m
+ [m
+ [m
+ def send_mail_proposal_accepted(project, freelance, client):[m
+[31m-    """À envoyer quand une proposition est acceptée (destinataire : le freelance)."""[m
+     project_url = f"{BASE_URL}/freelance/proposals/"[m
+     subject = f"Ta proposition sur \"{project.title}\" a été acceptée"[m
+     html_message = render_to_string([m
+[36m@@ -92,7 +90,6 @@[m [mdef send_mail_proposal_accepted(project, freelance, client):[m
+ [m
+ [m
+ def send_mail_negotiation_update(recipient, sender, project, negotiation):[m
+[31m-    """À envoyer à chaque nouvelle offre dans une négociation (destinataire : l'autre partie)."""[m
+     negotiation_url = ([m
+         f"{BASE_URL}/project/{project.id}/proposals/{negotiation.proposals_id}/negotiate/"[m
+     )[m
+[36m@@ -121,7 +118,6 @@[m [mdef send_mail_negotiation_update(recipient, sender, project, negotiation):[m
+ [m
+ [m
+ def send_mail_payment_confirmed(contract):[m
+[31m-    """À envoyer quand le client paie (destinataire : le freelance)."""[m
+     contract_url = f"{BASE_URL}/contracts/{contract.id}/"[m
+     subject = f"Paiement confirmé pour \"{contract.title}\""[m
+     html_message = render_to_string([m
+[36m@@ -142,7 +138,6 @@[m [mdef send_mail_payment_confirmed(contract):[m
+ [m
+ [m
+ def send_mail_delivery_submitted(contract):[m
+[31m-    """À envoyer quand le freelance soumet une livraison (destinataire : le client)."""[m
+     delivery_url = f"{BASE_URL}/contracts/{contract.id}/delivery/"[m
+     subject = f"Nouvelle livraison pour \"{contract.title}\""[m
+     html_message = render_to_string([m
+[36m@@ -163,7 +158,6 @@[m [mdef send_mail_delivery_submitted(contract):[m
+ [m
+ [m
+ def send_mail_dispute_opened(contract):[m
+[31m-    """À envoyer aux deux parties quand un litige est ouvert."""[m
+     dispute_url = f"{BASE_URL}/disputes/"[m
+     subject = f"Litige ouvert sur \"{contract.title}\""[m
+     for recipient in (contract.client, contract.freelance):[m
+[1mdiff --git a/api/tasks.py b/api/tasks.py[m
+[1mindex d68e8c3..e71845f 100644[m
+[1m--- a/api/tasks.py[m
+[1m+++ b/api/tasks.py[m
+[36m@@ -1,88 +1,102 @@[m
+ from celery import shared_task[m
+[32m+[m[32mfrom account.models import CustomUser[m
+[32m+[m[32mfrom api.models.contract import Contract[m
+ from api.models.project import Project[m
+ from api.models.proposals import Proposals[m
+ from api.models.proposals_negociation import ProposalsNegotiation[m
+ from api.models.notifications import Notifications[m
+[32m+[m[32mfrom api.services.send_email import send_mail_after_creation_contract[m
+ [m
+ [m
+[31m-[m
+[31m-[m
+[32m+[m[32m"""task for contract send email and create notification"""[m
+ @shared_task[m
+[31m-def perform_update_status_after_creation_contract([m
+[31m-    contract_id:int, [m
+[31m-    project_id:int, [m
+[31m-    proposals_items_id:int,  [m
+[31m-    is_proposal:bool=False):[m
+[31m-    update_project_status_after_creation_contract.delay(project_id) # type: ignore[m
+[31m-    update_status_propopals_after_creation_contract.delay(project_id, proposals_items_id) # type: ignore[m
+[31m-    if not is_proposal:[m
+[31m-        update_status_proposals_negotiation_after_creation_contract.delay(project_id, proposals_items_id) # type: ignore[m
+[31m-    [m
+[32m+[m[32mdef perform_send_mail_and_create_notification_after_creation_contract_task(contract_id):[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        contract = Contract.objects.get(pk=contract_id)[m
+[32m+[m[32m    except Contract.DoesNotExist as e:[m
+[32m+[m[32m        return {"success": False}[m
+[32m+[m[32m    else:[m
+[32m+[m[32m        create_notication_after_create_contract_task(contract)[m
+[32m+[m[32m        send_mail_after_create_contract_task(contract)[m
+[32m+[m[32m    return {"success": True}[m
+ [m
+ [m
+[31m-""" TASKS AFTER CREATION CREATION"""[m
+[31m-@shared_task[m
+[31m-def update_status_propopals_after_creation_contract(project_id, proposals_id):[m
+[31m-    print("taches de proposition executer !")[m
+[31m-    proposals_rejeted = Proposals.objects.filter([m
+[31m-        project=project_id[m
+[31m-    ).exclude([m
+[31m-        pk=proposals_id[m
+[31m-    ).update(status=Proposals.Status.REJECTED)[m
+ [m
+[31m-    proposals_accepted = Proposals.objects.filter([m
+[31m-        project_id=project_id,[m
+[31m-        pk=proposals_id,[m
+[31m-        ).update([m
+[31m-        status=Proposals.Status.ACCEPTED[m
+[32m+[m[32mdef create_notication_after_create_contract_task(contract):[m
+[32m+[m[32m    Notifications.objects.create([m
+[32m+[m[32m            user=contract.freelance,[m
+[32m+[m[32m            title=contract.title,[m
+[32m+[m[32m            content=f"Un contrat vient de creer pour le project {contract.title}.",[m
+[32m+[m[32m            link=f"/contracts/{contract.pk}"[m
+         )[m
+[31m-    return proposals_rejeted, proposals_accepted[m
+[31m-[m
+[31m-[m
+[31m-[m
+[31m-@shared_task[m
+[31m-def update_status_proposals_negotiation_after_creation_contract(project_id, proposals_id):[m
+[31m-    print("taches de negociation executer !")[m
+[31m-    negotiation_rejected = ProposalsNegotiation.objects.filter([m
+[31m-        project_id=project_id[m
+[31m-    ).exclude([m
+[31m-        proposals_id=proposals_id[m
+[31m-    ).update([m
+[31m-        status=ProposalsNegotiation.Status.REJECTED)[m
+[31m-[m
+[31m-    negotiation_accepted = ProposalsNegotiation.objects.filter([m
+[31m-         project_id=project_id,[m
+[31m-         proposals_id=proposals_id[m
+[31m-        ).update(status=ProposalsNegotiation.Status.ACCEPTED)[m
+[31m-    return negotiation_rejected, negotiation_accepted[m
+[31m-[m
+[31m-[m
+[32m+[m[32m    Notifications.objects.create([m
+[32m+[m[32m            user=contract.client,[m
+[32m+[m[32m            title=contract.title,[m
+[32m+[m[32m            content=f"Un contrat vient de creer pour le project {contract.title}.",[m
+[32m+[m[32m            link=f"/contracts/{contract.pk}"[m
+[32m+[m[32m        )[m
+[32m+[m[32m    return {"success": True}[m
+ [m
+[31m-@shared_task[m
+[31m-def update_project_status_after_creation_contract(project_id):[m
+[31m-    print("taches de project executer !")[m
+[31m-    project_updated = Project.objects.filter(pk=project_id).update(status=Project.Status.IN_PROGRESS)[m
+[31m-    return project_updated[m
+ [m
+[32m+[m[32mdef send_mail_after_create_contract_task(contract):[m
+[32m+[m[32m    users = [contract.freelance, contract.client][m
+[32m+[m[32m    for user in users:[m
+[32m+[m[32m        send_mail_after_creation_contract(user, contract)[m
+ [m
+ [m
+[31m-@shared_task[m
+[31m-def send_mail_after_creation_contract():[m
+[31m-    pass[m
+ [m
+ """ TASK FOR PROJECT AFTER CREATION """[m
+ [m
+ [m
+ @shared_task[m
+ def create_notification_after_creation_project_task(project_id):[m
+[31m-    project = Project.objects.get(pk=project_id)[m
+[31m-    if not project:[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        project = Project.objects.get(pk=project_id)[m
+[32m+[m[32m    except Project.DoesNotExist as e:[m
+         return {"success": False}[m
+[31m-    [m
+[31m-    notif = Notifications.objects.create([m
+[32m+[m[32m    else:[m
+[32m+[m[32m        Notifications.objects.create([m
+         user=project.client,[m
+         title=project.title,[m
+[31m-        content=f"Votre projet {project.title} est desormais public tout les freelances peuvent postuler dessus. Anlyser les freelance et choisi le meilleur pour votre projet <Link to='/my-projects/{project.pk}'>Voir plus</Link. ",[m
+[32m+[m[32m        content=f"Votre projet {project.title} est desormais public tout les freelances peuvent postuler dessus. Anlyser les freelance et choisi le meilleur pour votre projet.",[m
+         link=f"/my-projects/{project.pk}",[m
+     )[m
+[31m-    return {"success": True}[m
+\ No newline at end of file[m
+[32m+[m[32m        return {"success": True}[m
+[32m+[m[41m    [m
+[32m+[m
+[32m+[m[32m@shared_task[m
+[32m+[m[32mdef create_notification_after_send_proposals_for_project_task(proposal_id):[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        proposal = Proposals.objects.get(pk=proposal_id)[m
+[32m+[m[32m    except Proposals.DoesNotExist as e:[m
+[32m+[m[32m        return {"success": False}[m
+[32m+[m[32m    else:[m
+[32m+[m[32m        Notifications.objects.create([m
+[32m+[m[32m            user=proposal.client,[m
+[32m+[m[32m            title=proposal.message,[m
+[32m+[m[32m            content=f"Vous recevez un nouveau proposition sur le projet {proposal.project.title}, Veillez consulter cette proposition en detail.",[m
+[32m+[m[32m            link=f"/projects/{proposal.project.pk}/proposals/{proposal.pk}"[m
+[32m+[m[32m        )[m
+[32m+[m[32m        return {"success": True}[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@shared_task[m
+[32m+[m[32mdef create_notification_after_send_negotiation_for_proposals_task(negotiation_id, sender_id, recipient_id):[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        negotiation = ProposalsNegotiation.objects.get(pk=negotiation_id)[m
+[32m+[m[32m        sender = CustomUser.objects.get(pk=sender_id)[m
+[32m+[m[32m        recipient = CustomUser.objects.get(pk=recipient_id)[m
+[32m+[m[32m    except ProposalsNegotiation.DoesNotExist as e:[m
+[32m+[m[32m        return {"success": False}[m
+[32m+[m[32m    except CustomUser.DoesNotExist as e:[m
+[32m+[m[32m        return {"success": False}[m
+[32m+[m[32m    except CustomUser.DoesNotExist as e:[m
+[32m+[m[32m        return {"success": False}[m
+[32m+[m[32m    else:[m
+[32m+[m[32m        Notifications.objects.create([m
+[32m+[m[32m            user=recipient,[m
+[32m+[m[32m            title=negotiation.message,[m
+[32m+[m[32m            content=f"{sender.username} faire un nouveau negociation sur le projet {negotiation.project.title}.",[m
+[32m+[m[32m            link=f"/project/{negotiation.project.pk}/proposals/{negotiation_id}/negotiate",[m
+[32m+[m[32m        )[m
+[32m+[m[32m        return {"success": True}[m
+\ No newline at end of file[m
+[1mdiff --git a/api/views/contract.py b/api/views/contract.py[m
+[1mindex 466279d..81ee811 100644[m
+[1m--- a/api/views/contract.py[m
+[1m+++ b/api/views/contract.py[m
+[36m@@ -2,6 +2,7 @@[m [mfrom rest_framework.exceptions import NotFound[m
+ from rest_framework import views, status, permissions, response[m
+ from account.models import CustomUser[m
+ from api.models.contract import Contract[m
+[32m+[m[32mfrom api.models.project import Project[m
+ from api.models.proposals_negociation import ProposalsNegotiation[m
+ from api.models.proposals import Proposals[m
+ from django.shortcuts import get_object_or_404[m
+[36m@@ -9,7 +10,6 @@[m [mfrom api.serializers.contract import ContractSerializer[m
+ from api.permissions.permission_actions import PermissionAction[m
+ from api.services.contract import get_proposals_items, type_is_proposals, user_can_create_contract[m
+ from django.db import transaction[m
+[31m-from api.tasks import perform_update_status_after_creation_contract[m
+ [m
+ [m
+ class ContractView(views.APIView):[m
+[36m@@ -27,7 +27,7 @@[m [mclass ContractView(views.APIView):[m
+             proposal = get_proposals_items(request, project_id, proposals_id, self.CLASS_MAP)[m
+             [m
+             if not user_can_create_contract(request, proposal, is_proposal):[m
+[31m-                return NotFound("Message d'erreur a ajouter ")[m
+[32m+[m[32m                return NotFound("Message d'erreur a ajouter")[m
+             if is_proposal:[m
+                 proposals_items_id = proposals_id[m
+             else:[m
+[36m@@ -41,16 +41,38 @@[m [mclass ContractView(views.APIView):[m
+                 description=proposal.project.description,[m
+                 deadline=proposal.deadline,[m
+             )[m
+[32m+[m[32m            self.perform_update_status_after_creation_contract(project_id, proposals_items_id, is_proposal)[m
+             transaction.on_commit([m
+[31m-                lambda: perform_update_status_after_creation_contract.delay( # type: ignore[m
+[31m-                    contract.pk, [m
+[31m-                    project_id, [m
+[31m-                    proposals_items_id,[m
+[31m-                    is_proposal[m
+[31m-                    ) [m
+[31m-                ) [m
+[31m-        return response.Response(ContractSerializer(contract).data, status=status.HTTP_201_CREATED)[m
+[32m+[m[32m                lambda: print("send all gmail and create notification.")[m
+[32m+[m[32m                )[m
+[32m+[m[32m            return response.Response(ContractSerializer(contract).data, status=status.HTTP_201_CREATED)[m
+ [m
+[32m+[m
+[32m+[m
+[32m+[m[32m    def perform_update_status_after_creation_contract(self, project_id, proposals_items_id:int, is_proposal:bool=False):[m
+[32m+[m[32m        self.update_project_status_after_creation_contract_task(project_id)[m
+[32m+[m[32m        self.update_status_propopals_after_creation_contract_task(project_id, proposals_items_id)[m
+[32m+[m[32m        if not is_proposal:[m
+[32m+[m[32m            self.update_status_proposals_negotiation_after_creation_contract_task(project_id, proposals_items_id)[m
+[32m+[m[32m        return {"success": True}[m
+[32m+[m
+[32m+[m[41m    [m
+[32m+[m[32m    def update_status_propopals_after_creation_contract_task(self, project_id, proposals_id) -> list:[m
+[32m+[m[32m        proposals_rejeted = Proposals.objects.filter(project=project_id).exclude(pk=proposals_id).update(status=Proposals.Status.REJECTED)[m
+[32m+[m[32m        proposals_accepted = Proposals.objects.filter(project_id=project_id, pk=proposals_id).update(status=Proposals.Status.ACCEPTED)[m
+[32m+[m[32m        return [proposals_rejeted, proposals_accepted][m
+[32m+[m[41m    [m
+[32m+[m
+[32m+[m[32m    def update_status_proposals_negotiation_after_creation_contract_task(self, project_id, proposals_id):[m
+[32m+[m[32m        negotiation_rejected = ProposalsNegotiation.objects.filter(project_id=project_id).exclude(proposals_id=proposals_id).update(status=ProposalsNegotiation.Status.REJECTED)[m
+[32m+[m[32m        negotiation_accepted = ProposalsNegotiation.objects.filter(project_id=project_id, proposals_id=proposals_id).update(status=ProposalsNegotiation.Status.ACCEPTED)[m
+[32m+[m[32m        return negotiation_rejected, negotiation_accepted[m
+[32m+[m
+[32m+[m
+[32m+[m[32m    def update_project_status_after_creation_contract_task(self, project_id):[m
+[32m+[m[32m        project_updated = Project.objects.filter(pk=project_id).update(status=Project.Status.IN_PROGRESS)[m
+[32m+[m[32m        return project_updated[m
+[32m+[m[41m    [m
+     [m
+     def get(self, request, contract_id=None):[m
+         is_freelance = request.user.role == CustomUser.Roles.FREELANCE[m
+[1mdiff --git a/api/views/message.py b/api/views/message.py[m
+[1mindex 74250db..bf875e4 100644[m
+[1m--- a/api/views/message.py[m
+[1m+++ b/api/views/message.py[m
+[36m@@ -40,12 +40,15 @@[m [mclass MessageView(APIView):[m
+     [m
+ [m
+     def get(self, request, contract_id):[m
+[31m-        reset_queries()[m
+[32m+[m[32m        is_freelance = request.user.role == CustomUser.Roles.FREELANCE[m
+[32m+[m[32m        if is_freelance:[m
+[32m+[m[32m            contract =get_object_or_404(Contract, pk=contract_id, freelance=request.user)[m
+[32m+[m[32m        else:[m
+[32m+[m[32m            contract = get_object_or_404(Contract, pk=contract_id, client=request.user)[m
+         messages = Message.objects.filter([m
+             Q(sender=request.user) | Q(recipient=request.user),[m
+[31m-            contract_id=contract_id,[m
+[32m+[m[32m            contract_id=contract,[m
+             ).order_by("created_at")[m
+         serializer = MessageSerializer(messages, many=True).data[m
+         mark_contract_message_as_read(request.user, contract_id)[m
+[31m-        print(len(connection.queries))[m
+         return response.Response(serializer, status=status.HTTP_200_OK)[m
+\ No newline at end of file[m
+[1mdiff --git a/api/views/project.py b/api/views/project.py[m
+[1mindex ecf9f43..0a48a3a 100644[m
+[1m--- a/api/views/project.py[m
+[1m+++ b/api/views/project.py[m
+[36m@@ -12,9 +12,7 @@[m [mfrom api.tasks import create_notification_after_creation_project_task[m
+ [m
+ [m
+ class MyProjectView(APIView):[m
+[31m-[m
+     permission_classes = [permissions.IsAuthenticated, PermissionAction][m
+[31m-[m
+     def get(self, request, project_id=None):[m
+         if project_id is not None:[m
+             projects = get_object_or_404(Project, client=request.user, pk=project_id)[m
+[36m@@ -29,7 +27,7 @@[m [mclass MyProjectView(APIView):[m
+     def post(self, request):[m
+         if request.user.role != CustomUser.Roles.CLIENT:[m
+             return response.Response([m
+[31m-                {'detail': "Seuls les clients peuvent publier un projet."},[m
+[32m+[m[32m                {'detail': "Seuls les clients peuvent publier des projets."},[m
+                 status=status.HTTP_403_FORBIDDEN,[m
+             )[m
+         serializer = ProjectSerializer(data=request.data)[m
+[36m@@ -41,6 +39,8 @@[m [mclass MyProjectView(APIView):[m
+ [m
+     def put(self, request, project_id):[m
+         project = get_object_or_404(Project, client=request.user, pk=project_id)[m
+[32m+[m[32m        if project.status != Project.Status.DRAFT or Project.Status.OPEN:[m
+[32m+[m[32m            return response.Response({"detail": "Vous ne pouvez pas mettre a jour ce projet."}, status=status.HTTP_409_CONFLICT)[m
+         serializer = ProjectSerializer(project, data=request.data)[m
+         serializer.is_valid(raise_exception=True)[m
+         project_updated = serializer.save()[m
+[36m@@ -49,6 +49,8 @@[m [mclass MyProjectView(APIView):[m
+ [m
+     def delete(self, request, project_id):[m
+         project = get_object_or_404(Project, client=request.user, pk=project_id)[m
+[32m+[m[32m        if project.status != Project.Status.DRAFT or Project.Status.OPEN:[m
+[32m+[m[32m            return response.Response({"detail": "Vous ne pouvez pas supprimer ce projet."}, status=status.HTTP_409_CONFLICT)[m
+         project.delete()[m
+         return response.Response({"message": f"le project {project.title} supprimer avec success."})[m
+ [m
+[1mdiff --git a/api/views/proposals.py b/api/views/proposals.py[m
+[1mindex 1fe77ca..c582360 100644[m
+[1m--- a/api/views/proposals.py[m
+[1m+++ b/api/views/proposals.py[m
+[36m@@ -6,7 +6,7 @@[m [mfrom api.models.proposals import Proposals[m
+ from api.serializers.proposals import ProposalSerializer[m
+ from django.shortcuts import get_object_or_404[m
+ from api.permissions.permission_actions import PermissionAction[m
+[31m-[m
+[32m+[m[32mfrom api.tasks import create_notification_after_send_proposals_for_project_task[m
+ [m
+ [m
+ class ProposalsView(APIView):[m
+[36m@@ -27,7 +27,6 @@[m [mclass ProposalsView(APIView):[m
+                 },  status=status.HTTP_403_FORBIDDEN)[m
+ [m
+         project = get_object_or_404(Project, pk=project_id)[m
+[31m-[m
+         if project.status != Project.Status.OPEN:[m
+             return response.Response({[m
+             "detail": "impossible de faire une proposition sur ce projet",[m
+[36m@@ -40,6 +39,7 @@[m [mclass ProposalsView(APIView):[m
+             freelance=request.user,[m
+             client=project.client,[m
+         )[m
+[32m+[m[32m        create_notification_after_send_proposals_for_project_task.delay(proposals.pk) # type: ignore[m
+         return response.Response([m
+             ProposalSerializer(proposals).data,[m
+             status=status.HTTP_201_CREATED[m
+[36m@@ -58,8 +58,10 @@[m [mclass ProposalsView(APIView):[m
+         return response.Response(ProposalSerializer(proposals, many=True if proposals_id is None else False).data, status=status.HTTP_200_OK)[m
+     [m
+ [m
+[31m-    def patch(self, request, proposals_id):[m
+[32m+[m[32m    def put(self, request, proposals_id):[m
+         proposal = get_object_or_404(Proposals, freelance=request.user, pk=proposals_id)[m
+[32m+[m[32m        if proposal.status != Proposals.Status.PENDING:[m
+[32m+[m[32m            return response.Response({"detail": "Vous ne pouvez pas mettre a jour cette propotion."})[m
+         serializer = ProposalSerializer(proposal, data=request.data, partial=True)[m
+         serializer.is_valid(raise_exception=True)[m
+         proposal_updated = serializer.save()[m
+[36m@@ -68,9 +70,11 @@[m [mclass ProposalsView(APIView):[m
+ [m
+     def delete(self, request, prpposals_id):[m
+         proposal = get_object_or_404(Proposals, freelance=request.user, pk=prpposals_id)[m
+[32m+[m[32m        if proposal.status != Proposals.Status.PENDING:[m
+[32m+[m[32m            return response.Response({"detail": "Vous ne pouvez pas supprimer cette proposition."})[m
+         proposal.delete[m
+         return response.Response({[m
+[31m-                "message": f"proposition {proposal.message[:20]} suprimme avec success.",[m
+[32m+[m[32m                "message": f"proposition {proposal.message[:20]}... suprimme avec success.",[m
+                 "status": status.HTTP_200_OK,[m
+             })[m
+         [m
+[1mdiff --git a/api/views/proposals_negotiation.py b/api/views/proposals_negotiation.py[m
+[1mindex b81bdcb..2483b27 100644[m
+[1m--- a/api/views/proposals_negotiation.py[m
+[1m+++ b/api/views/proposals_negotiation.py[m
+[36m@@ -5,7 +5,7 @@[m [mfrom api.models.project import Project[m
+ from api.models.proposals_negociation import ProposalsNegotiation[m
+ from api.serializers.proposals_negotiation import ProposalsNegotiationSerializer[m
+ from api.models.proposals import Proposals[m
+[31m-[m
+[32m+[m[32mfrom api.tasks import create_notification_after_send_negotiation_for_proposals_task[m
+ [m
+ [m
+ [m
+[36m@@ -16,8 +16,6 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+    [m
+     def can_user_create_negociation(self, user, obj_proposals):[m
+         is_freelance = user.role == CustomUser.Roles.FREELANCE[m
+[31m-        limit_is_busy = None[m
+[31m-        my_turn = None[m
+         negociation = ProposalsNegotiation.objects.filter([m
+             project=obj_proposals.project,[m
+             proposals=obj_proposals,[m
+[36m@@ -52,13 +50,13 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+ [m
+         if not self.can_user_create_negociation(request.user, proposals):[m
+             return response.Response([m
+[31m-                {"detail": "Attend votre tour"}, [m
+[32m+[m[32m                {"detail": "impossible de negocier."},[m[41m [m
+                 status=status.HTTP_401_UNAUTHORIZED[m
+             )[m
+         [m
+         if proposals.project.status != Project.Status.OPEN:[m
+             return response.Response({[m
+[31m-                "detail": "impossible de negocier sur ce project"}, [m
+[32m+[m[32m                "detail": "impossible de negocier sur ce project."},[m[41m [m
+                 status=status.HTTP_401_UNAUTHORIZED[m
+             )[m
+         [m
+[36m@@ -71,6 +69,12 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+             client=proposals.client if is_freelance else request.user,[m
+             sender=request.user,[m
+         )[m
+[32m+[m[32m        recipient = None[m
+[32m+[m[32m        if proposals_negotiation.sender != proposals_negotiation.client: # type: ignore[m
+[32m+[m[32m            recipient = proposals_negotiation.client # type: ignore[m
+[32m+[m[32m        else:[m
+[32m+[m[32m            recipient = proposals_negotiation.freelance # type: ignore[m
+[32m+[m[32m        create_notification_after_send_negotiation_for_proposals_task.delay(negotiation_id=proposals_negotiation.pk, sender_id=request.user.pk, recipient_id=recipient.pk) # type: ignore[m
+         return response.Response([m
+             ProposalsNegotiationSerializer(proposals_negotiation).data, [m
+             status=status.HTTP_201_CREATED[m
+[36m@@ -115,7 +119,7 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+         )[m
+             [m
+         return response.Response([m
+[31m-            ProposalsNegotiationSerializer(negociation, many=True).data,[m
+[32m+[m[32m            ProposalsNegotiationSerializer(negociation, many=True if proposals_negociation_id is None else False).data,[m
+             status=status.HTTP_200_OK,[m
+         )[m
+     [m
+[36m@@ -137,7 +141,11 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+                 proposals_id=proposals_id, [m
+                 pk=proposals_negociation_id[m
+             )[m
+[31m-[m
+[32m+[m[32m        if negociation.status != ProposalsNegotiation.Status.PENDING:[m
+[32m+[m[32m            return response.Response([m
+[32m+[m[32m                {"detail": "Impossible de modifier cette negociation."},[m[41m [m
+[32m+[m[32m                status=status.HTTP_409_CONFLICT[m
+[32m+[m[32m                )[m
+         serializer = ProposalsNegotiationSerializer([m
+             negociation, [m
+             data=request.data, [m
+[36m@@ -168,6 +176,11 @@[m [mclass ProposalsNegotiationView(views.APIView):[m
+                 proposals_id=proposals_id, [m
+                 pk=proposals_negociation_id[m
+             )[m
+[32m+[m[32m        if negociation.status != ProposalsNegotiation.Status.PENDING:[m
+[32m+[m[32m            return response.Response([m
+[32m+[m[32m                {"detail": "Impossible de supprimer cette negociation."},[m[41m [m
+[32m+[m[32m                status=status.HTTP_409_CONFLICT[m
+[32m+[m[32m                )[m
+         negociation.delete()[m
+         return response.Response([m
+             {"message": f"{negociation.message[:20]}"},[m

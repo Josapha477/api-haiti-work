@@ -6,7 +6,7 @@ from api.models.proposals import Proposals
 from api.serializers.proposals import ProposalSerializer
 from django.shortcuts import get_object_or_404
 from api.permissions.permission_actions import PermissionAction
-
+from api.tasks import create_notification_after_send_proposals_for_project_task
 
 
 class ProposalsView(APIView):
@@ -27,7 +27,6 @@ class ProposalsView(APIView):
                 },  status=status.HTTP_403_FORBIDDEN)
 
         project = get_object_or_404(Project, pk=project_id)
-
         if project.status != Project.Status.OPEN:
             return response.Response({
             "detail": "impossible de faire une proposition sur ce projet",
@@ -40,6 +39,7 @@ class ProposalsView(APIView):
             freelance=request.user,
             client=project.client,
         )
+        create_notification_after_send_proposals_for_project_task.delay(proposals.pk) # type: ignore
         return response.Response(
             ProposalSerializer(proposals).data,
             status=status.HTTP_201_CREATED
@@ -58,8 +58,10 @@ class ProposalsView(APIView):
         return response.Response(ProposalSerializer(proposals, many=True if proposals_id is None else False).data, status=status.HTTP_200_OK)
     
 
-    def patch(self, request, proposals_id):
+    def put(self, request, proposals_id):
         proposal = get_object_or_404(Proposals, freelance=request.user, pk=proposals_id)
+        if proposal.status != Proposals.Status.PENDING:
+            return response.Response({"detail": "Vous ne pouvez pas mettre a jour cette propotion."})
         serializer = ProposalSerializer(proposal, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         proposal_updated = serializer.save()
@@ -68,9 +70,11 @@ class ProposalsView(APIView):
 
     def delete(self, request, prpposals_id):
         proposal = get_object_or_404(Proposals, freelance=request.user, pk=prpposals_id)
+        if proposal.status != Proposals.Status.PENDING:
+            return response.Response({"detail": "Vous ne pouvez pas supprimer cette proposition."})
         proposal.delete
         return response.Response({
-                "message": f"proposition {proposal.message[:20]} suprimme avec success.",
+                "message": f"proposition {proposal.message[:20]}... suprimme avec success.",
                 "status": status.HTTP_200_OK,
             })
         

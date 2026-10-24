@@ -12,9 +12,7 @@ from api.tasks import create_notification_after_creation_project_task
 
 
 class MyProjectView(APIView):
-
     permission_classes = [permissions.IsAuthenticated, PermissionAction]
-
     def get(self, request, project_id=None):
         if project_id is not None:
             projects = get_object_or_404(Project, client=request.user, pk=project_id)
@@ -29,7 +27,7 @@ class MyProjectView(APIView):
     def post(self, request):
         if request.user.role != CustomUser.Roles.CLIENT:
             return response.Response(
-                {'detail': "Seuls les clients peuvent publier un projet."},
+                {'detail': "Seuls les clients peuvent publier des projets."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         serializer = ProjectSerializer(data=request.data)
@@ -41,6 +39,8 @@ class MyProjectView(APIView):
 
     def put(self, request, project_id):
         project = get_object_or_404(Project, client=request.user, pk=project_id)
+        if project.status != Project.Status.DRAFT or Project.Status.OPEN:
+            return response.Response({"detail": "Vous ne pouvez pas mettre a jour ce projet."}, status=status.HTTP_409_CONFLICT)
         serializer = ProjectSerializer(project, data=request.data)
         serializer.is_valid(raise_exception=True)
         project_updated = serializer.save()
@@ -49,6 +49,8 @@ class MyProjectView(APIView):
 
     def delete(self, request, project_id):
         project = get_object_or_404(Project, client=request.user, pk=project_id)
+        if project.status != Project.Status.DRAFT or Project.Status.OPEN:
+            return response.Response({"detail": "Vous ne pouvez pas supprimer ce projet."}, status=status.HTTP_409_CONFLICT)
         project.delete()
         return response.Response({"message": f"le project {project.title} supprimer avec success."})
 
